@@ -153,7 +153,3 @@ npm run cap:android
 ## Development Timeline
 
 See project timeline in the original requirements document.
-
-## License
-
-MIT
