@@ -1,3 +1,4 @@
+import logging
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
@@ -5,6 +6,7 @@ from app.core.database import get_db
 from app.core.security import decode_access_token
 from app.models.user import User
 
+logger = logging.getLogger(__name__)
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 
 
@@ -13,19 +15,30 @@ def get_current_user(
 ) -> User:
     payload = decode_access_token(token)
     if payload is None:
+        logger.warning("Auth failed: JWT decode returned None (wrong key/expired/malformed)")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid authentication credentials",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    user_id: int = payload.get("sub")
-    if user_id is None:
+    user_id_raw = payload.get("sub")
+    if user_id_raw is None:
+        logger.warning("Auth failed: JWT payload has no 'sub'")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication credentials",
+        )
+    try:
+        user_id = int(user_id_raw)
+    except (TypeError, ValueError):
+        logger.warning("Auth failed: 'sub' not convertible to int: %r", user_id_raw)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid authentication credentials",
         )
     user = db.query(User).filter(User.id == user_id).first()
     if user is None:
+        logger.warning("Auth failed: user not found for id=%s", user_id)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User not found",

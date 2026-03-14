@@ -1,5 +1,11 @@
+from pathlib import Path
+
 from pydantic_settings import BaseSettings
 from typing import List
+
+# Load .env from backend directory so SECRET_KEY is consistent (e.g. under uvicorn --reload)
+_BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
+_ENV_FILE = _BACKEND_DIR / ".env"
 
 
 class Settings(BaseSettings):
@@ -10,7 +16,7 @@ class Settings(BaseSettings):
     CORS_ORIGINS: List[str] = ["http://localhost:3000", "http://localhost:5173"]
 
     class Config:
-        env_file = ".env"
+        env_file = str(_ENV_FILE)
 
 
 settings = Settings()

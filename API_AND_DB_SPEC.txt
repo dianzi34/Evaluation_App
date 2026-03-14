@@ -1,0 +1,286 @@
+================================================================================
+API 与数据库规范总结（纯文本文档）
+================================================================================
+
+本文档用于前后端并行开发：约定 API 与 JSON 格式，并对照上届（Group 3 Proposal PDF）需求检查数据库与接口是否满足。
+项目时间线：Feb 11 - Apr 23, 2026（10 周）；部署：Frontend Vercel，Backend Railway。
+
+================================================================================
+一、项目时间线与功能对照（按官方 spec）
+================================================================================
+
+周        目标                              对应 API / 功能
+--------------------------------------------------------------------------------
+Week 1    Project Setup & Architecture      已有：仓库、前后端、DB、JWT、Docker
+Week 2    Judge Core Features               已有：login、分配海报、评价表单、草稿/提交、只读回顾
+Week 3    Organizer Backend                 CSV 上传、Manual add/edit/delete、Search and filter
+Week 4    Auto-Assignment                   generate、preview（GET assignments）、confirm、regenerate、stats
+Week 5    Monitoring & Leaderboard         progress（红/黄/绿）、每 5 秒轮询、leaderboard、按 category
+Week 6    Deploy + Testing                 部署、导入测试数据、可用性测试
+Week 7    Optimization                     PWA、性能、错误处理（无新 API）
+Week 8    Documentation                    README、API 文档、Demo 视频
+Week 9    Production Prep                  真实数据导入、生成/打印 QR 码海报、发放链接与说明
+Week 10   Roadshow                         现场支持、数据备份与导出结果
+
+================================================================================
+二、API 是否已全？还缺哪些？
+================================================================================
+
+结论：按官方 Core Features + 时间线，现有路由可覆盖大部分需求，但需：
+1）实现 8 个占位端点；
+2）新增 编辑/删除（Week 3 必须）、搜索筛选（Week 3）、导出（Week 10）、以及可选 QR 与 regenerate 相关约定。
+
+--------------------------------------------------------------------------------
+2.1 已存在且已实现的 API（9 个）
+--------------------------------------------------------------------------------
+
+模块      方法    路径                                          说明
+Auth      POST    /api/auth/login                               登录
+Judge     GET     /api/judge/posters                            我分配到的海报列表
+Judge     GET     /api/judge/evaluations/{poster_id}            某海报我的评价（含草稿/已提交）
+Judge     POST    /api/judge/evaluations/{poster_id}/draft      保存草稿
+Judge     POST    /api/judge/evaluations/{poster_id}/submit     提交评价
+Organizer GET     /api/organizer/posters                       所有海报
+Organizer POST    /api/organizer/posters                        新建海报
+Organizer GET     /api/organizer/judges                         所有评委
+Organizer POST    /api/organizer/judges                         新建评委
+
+--------------------------------------------------------------------------------
+2.2 已存在但仅占位、需实现逻辑的 API（8 个）
+--------------------------------------------------------------------------------
+
+方法    路径                                      功能
+POST    /api/organizer/posters/upload              CSV 批量导入海报
+POST    /api/organizer/judges/upload               CSV 批量导入评委
+GET     /api/organizer/assignments                 获取全部分配关系（用于展示与确认）
+POST    /api/organizer/assignments/generate        自动分配评委（如每海报 6 人、内外比例均衡）
+POST    /api/organizer/assignments/confirm         确认分配
+GET     /api/organizer/assignments/stats           分配统计（海报数、评委数、已分配数等）
+GET     /api/organizer/progress                   实时进度（每海报已评/未评，红黄绿）
+GET     /api/organizer/leaderboard                 排行榜（60% external + 40% student，可按 category）
+
+这 8 个不必再加新路由，只需在后端把现有路由里的 TODO 实现掉。
+
+--------------------------------------------------------------------------------
+2.3 按时间线必须新增的 API（Week 3）
+--------------------------------------------------------------------------------
+
+方法    路径                                      功能
+PATCH   /api/organizer/posters/{poster_id}        编辑海报（title、category、student_name）
+DELETE  /api/organizer/posters/{poster_id}        删除海报
+PATCH   /api/organizer/judges/{judge_id}          编辑评委（name、password、judge_type）
+DELETE  /api/organizer/judges/{judge_id}          删除评委
+
+Search and filter（用现有 GET 的 Query 参数即可）：
+  GET /api/organizer/posters   → Query: search= , category=
+  GET /api/organizer/judges    → Query: search= , judge_type=
+
+--------------------------------------------------------------------------------
+2.4 按时间线建议新增的 API
+--------------------------------------------------------------------------------
+
+方法    路径                                      功能                对应周
+POST    /api/organizer/assignments/regenerate      重新生成分配        Week 4
+        或复用 generate
+GET     /api/organizer/export/evaluations          导出全部评价为 CSV  Week 10
+GET     /api/organizer/export/leaderboard          导出排行榜为 CSV    Week 10
+GET     /api/organizer/posters/{poster_id}/qr     海报 QR 码图片/URL  Week 9 可选
+
+--------------------------------------------------------------------------------
+2.5 完整 API 清单（按时间线）
+--------------------------------------------------------------------------------
+
+方法    路径                                      状态            对应周
+POST    /api/auth/login                           已实现           W1
+GET     /api/judge/posters                        已实现           W2
+GET     /api/judge/evaluations/{poster_id}        已实现           W2
+POST    /api/judge/evaluations/{poster_id}/draft  已实现           W2
+POST    /api/judge/evaluations/{poster_id}/submit 已实现           W2
+GET     /api/organizer/posters                    已实现（需加Query） W2/W3
+POST    /api/organizer/posters                    已实现           W2
+PATCH   /api/organizer/posters/{poster_id}        需新增           W3
+DELETE  /api/organizer/posters/{poster_id}        需新增           W3
+POST    /api/organizer/posters/upload             占位需实现       W3
+GET     /api/organizer/judges                     已实现（需加Query） W2/W3
+POST    /api/organizer/judges                     已实现           W2
+PATCH   /api/organizer/judges/{judge_id}          需新增           W3
+DELETE  /api/organizer/judges/{judge_id}          需新增           W3
+POST    /api/organizer/judges/upload              占位需实现       W3
+GET     /api/organizer/assignments                占位需实现       W4
+POST    /api/organizer/assignments/generate       占位需实现       W4
+POST    /api/organizer/assignments/confirm        占位需实现       W4
+GET     /api/organizer/assignments/stats           占位需实现       W4
+GET     /api/organizer/progress                   占位需实现       W5
+GET     /api/organizer/leaderboard                占位需实现       W5
+GET     /api/organizer/export/evaluations         需新增           W10
+GET     /api/organizer/export/leaderboard         需新增           W10
+GET     /api/organizer/posters/{poster_id}/qr     可选             W9
+
+总结：
+  占位需实现：8 个（CSV 上传×2、assignments×4、progress、leaderboard）。
+  必须新增：4 个（PATCH/DELETE posters、PATCH/DELETE judges）；GET posters/judges 增加 search、category、judge_type 等 Query。
+  建议新增：导出（evaluations、leaderboard CSV）；regenerate；QR 可按需单端点或前端生成。
+
+================================================================================
+三、API 总结与 JSON 约定（前后端契约）
+================================================================================
+
+Base URL: http://localhost:8000（开发环境）
+前缀: /api
+认证: Authorization: Bearer <access_token>
+
+--------------------------------------------------------------------------------
+3.1 认证 Auth — POST /api/auth/login
+--------------------------------------------------------------------------------
+
+Request (JSON):
+  {
+    "email": "string (required, email format)",
+    "password": "string (required)"
+  }
+
+Response 200:
+  {
+    "access_token": "string",
+    "token_type": "bearer",
+    "user_id": 1,
+    "role": "judge | organizer"
+  }
+
+Error: 401 "Incorrect email or password" | 403 "Inactive user"
+
+--------------------------------------------------------------------------------
+3.2 Judge 端
+--------------------------------------------------------------------------------
+
+GET /api/judge/posters
+  Response 200: 数组，每项含 id, title, category, student_name, qr_code, created_at
+
+GET /api/judge/evaluations/{poster_id}
+  Response 200: Evaluation 对象或 null
+
+POST /api/judge/evaluations/{poster_id}/draft
+  Request: { "criteria1": 1-5, "criteria2": 1-5, "criteria3": 1-5, "comments": "...", "criteria_details": {} }
+  Response 200: { "message": "Draft saved" }
+
+POST /api/judge/evaluations/{poster_id}/submit
+  Request: 同 draft
+  Response 200: 完整 Evaluation 对象（submitted_at 非 null 表示已提交）
+
+Evaluation 对象: id, poster_id, judge_id, criteria1, criteria2, criteria3, criteria_details, comments, submitted_at, created_at, updated_at
+
+--------------------------------------------------------------------------------
+3.3 Organizer 端
+--------------------------------------------------------------------------------
+
+GET /api/organizer/posters
+  Query: search= , category=
+  Response 200: Poster 数组
+
+POST /api/organizer/posters
+  Request: { "title": "...", "category": "AI|Web Development|...|Other", "student_name": "..." }
+  Response 200: 单个 Poster（含 id, qr_code, created_at）
+
+POST /api/organizer/posters/upload
+  Request: multipart/form-data, file=CSV
+  Response: { "imported": n, "errors": [ { "row": 2, "message": "..." } ] }
+
+GET /api/organizer/judges
+  Query: search= , judge_type=external|student
+  Response 200: User 数组，含 judge_type
+
+POST /api/organizer/judges
+  Request: { "email", "name", "password", "role": "judge", "judge_type": "external"|"student" }
+  Response 200: User 对象
+
+PATCH /api/organizer/posters/{poster_id}
+  Request: { "title"?, "category"?, "student_name"? } 只传要改的
+  Response 200: 更新后的 Poster
+
+DELETE /api/organizer/posters/{poster_id}
+  Response: 204 或 200
+
+PATCH /api/organizer/judges/{judge_id}
+  Request: { "name"?, "password"?, "judge_type"?, "is_active"? }
+  Response 200: 更新后的 User
+
+DELETE /api/organizer/judges/{judge_id}
+  Response: 204 或 200
+
+GET /api/organizer/assignments
+  Response: 数组，每项含 id, poster_id, judge_id, is_confirmed, assignment_type, poster, judge
+
+POST /api/organizer/assignments/generate
+  Request 可选: { "judges_per_poster": 6, "external_per_poster": null, "student_per_poster": null }
+  Response: { "generated": n, "assignments": [...] }
+
+POST /api/organizer/assignments/confirm
+  Response: { "message": "Assignments confirmed" }
+
+GET /api/organizer/assignments/stats
+  Response: { "total_posters", "total_judges", "assignments_made", "judges_per_poster" }
+
+GET /api/organizer/progress
+  Query: category=
+  Response: 数组，每项 poster_id, poster_title, assigned_judges, submitted_count, status: red|yellow|green
+
+GET /api/organizer/leaderboard
+  Query: category=
+  Response: 数组，按 overall_score 降序，含 rank, poster_id, title, category, student_name, overall_score, external_avg_score, student_avg_score, evaluation_count
+
+GET /api/organizer/export/evaluations
+  Response: CSV 或 URL/data
+
+GET /api/organizer/export/leaderboard
+  Response: CSV 或 URL/data
+
+--------------------------------------------------------------------------------
+3.4 通用约定
+--------------------------------------------------------------------------------
+
+  时间：统一 ISO 8601（如 2026-02-22T12:00:00Z）
+  错误：4xx/5xx 含 "detail": "string"
+  空数组：未实现接口可暂返 []，前端按空状态处理
+
+================================================================================
+四、数据库字段与上届需求对照
+================================================================================
+
+上届需求要点：
+  角色：Faculty Organizers、External Judge、Student Judge、Student Presenter
+  评委类型：External / Student，权重 60% external + 40% student
+  评分：3 项 1–5 分（Significance & Innovation, Execution & Rigor, Presentation & Collaboration）
+  总分公式：每类评委 30%/40%/30% 加权，再 60% external + 40% student
+  排行榜：两个——Research and Innovation、Discovery
+  CSV：posters、judges、judge-poster assignment 三个模板
+
+当前 DB 对照：
+  评委类型          → users.judge_type (external/student)           已支持
+  评分三项 1–5      → evaluations.criteria1/2/3                    已支持
+  评分细则/备注     → criteria_details (JSON)、comments             已支持
+  一评委一海报一评  → 唯一约束 (poster_id, judge_id)               已支持
+  分配关系          → assignments                                   已支持
+  分配来源          → assignment_type (auto/manual)                已支持
+  总分 60/40        → poster_scores 表                              已支持
+  两榜（Research/Discovery） → 当前仅 category 多枚举               需约定
+  CSV 导入          → API 未实现                                    待实现
+  评委创建带 judge_type → UserCreate/响应未含 judge_type             需补 Schema
+
+需决定或补齐：
+  1. 两榜：方案 A 增加 poster 类型字段；方案 B 用 category 映射
+  2. UserCreate 与 User 响应增加 judge_type
+  3. 总分计算按 30/40/30 再 60/40 写入 overall_score 即可
+  4. CSV 列名与格式在实现 upload 时约定
+
+================================================================================
+五、建议的下一步（规划）
+================================================================================
+
+  1. 前后端以本文档「API 与 JSON 约定」为契约
+  2. 确定两榜与 poster 类型（方案 A 或 B）
+  3. 补全 Schema：User 含 judge_type；Assignment 的 response schema
+  4. 实现顺序：assignments（GET/generate/confirm）→ progress → leaderboard → CSV 导入
+
+================================================================================
+（本文档由 API_AND_DB_SPEC.md 导出为纯文本，便于 Word/记事本 打开或打印）
+================================================================================

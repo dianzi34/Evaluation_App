@@ -16,6 +16,7 @@ class UserCreate(UserBase):
 class User(UserBase):
     id: int
     is_active: bool
+    judge_type: str | None = None  # "external" | "student" for judges
     created_at: datetime
 
     class Config:
