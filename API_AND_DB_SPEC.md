@@ -42,20 +42,16 @@
 | Organizer | GET | `/api/organizer/judges` | 所有评委 |
 | Organizer | POST | `/api/organizer/judges` | 新建评委 |
 
-### 已存在但仅占位、需实现逻辑的 API（8 个）
+### 已存在但仅占位、需实现逻辑的 API（4 个，同学 B/C）
 
 | 方法 | 路径 | 功能 |
 |------|------|------|
 | POST | `/api/organizer/posters/upload` | CSV 批量导入海报 |
 | POST | `/api/organizer/judges/upload` | CSV 批量导入评委 |
-| GET | `/api/organizer/assignments` | 获取全部分配关系（用于展示与确认） |
-| POST | `/api/organizer/assignments/generate` | **自动分配评委**（如每海报 6 人、内外比例均衡） |
-| POST | `/api/organizer/assignments/confirm` | 确认分配（可写 is_confirmed 或落库） |
-| GET | `/api/organizer/assignments/stats` | 分配统计（海报数、评委数、已分配数等） |
 | GET | `/api/organizer/progress` | 实时进度（每海报已评/未评，红黄绿） |
 | GET | `/api/organizer/leaderboard` | 排行榜（60% external + 40% student，可按 category） |
 
-这 8 个**不必再加新路由**，只需在后端把现有路由里的 TODO 实现掉。
+分配相关 6 个接口（GET/POST generate/confirm/stats、手动 POST、DELETE）**已由同学 A 实现**。
 
 ### 按时间线必须新增的 API（Week 3：Manual add/edit/delete + Search）
 
@@ -98,7 +94,8 @@
 ---
 
 **总结**：  
-- **占位需实现**：8 个（CSV 上传×2、assignments×4、progress、leaderboard）。  
+- **已实现**：同学 A 的 6 个 assignment 接口（GET/POST generate/confirm/stats、手动 POST、DELETE）。  
+- **占位需实现**：CSV 上传×2、progress、leaderboard（同学 B/C 周末完成）。  
 - **必须新增**：4 个（PATCH/DELETE posters、PATCH/DELETE judges）；GET posters/judges 增加 `search`、`category`、`judge_type` 等 Query。  
 - **建议新增**：导出（evaluations、leaderboard CSV）；regenerate 可复用 `POST .../assignments/generate` 或单独 `regenerate`；QR 可按需单端点或前端生成。
 
@@ -120,13 +117,15 @@
 | POST | `/api/organizer/judges` | ✅ 已实现（建议请求/响应含 judge_type） | W2 |
 | **PATCH** | **`/api/organizer/judges/{judge_id}`** | ❌ 需新增 | W3 |
 | **DELETE** | **`/api/organizer/judges/{judge_id}`** | ❌ 需新增 | W3 |
-| POST | `/api/organizer/judges/upload` | 🔲 占位需实现 | W3 |
-| GET | `/api/organizer/assignments` | 🔲 占位需实现 | W4 |
-| POST | `/api/organizer/assignments/generate` | 🔲 占位需实现 | W4 |
-| POST | `/api/organizer/assignments/confirm` | 🔲 占位需实现 | W4 |
-| GET | `/api/organizer/assignments/stats` | 🔲 占位需实现 | W4 |
-| GET | `/api/organizer/progress` | 🔲 占位需实现 | W5 |
-| GET | `/api/organizer/leaderboard` | 🔲 占位需实现 | W5 |
+| POST | `/api/organizer/judges/upload` | 🔲 占位需实现（同学 B） | W3 |
+| GET | `/api/organizer/assignments` | ✅ 已实现（同学 A） | W4 |
+| POST | `/api/organizer/assignments` | ✅ 已实现（同学 A，手动添加） | W4 |
+| POST | `/api/organizer/assignments/generate` | ✅ 已实现（同学 A） | W4 |
+| POST | `/api/organizer/assignments/confirm` | ✅ 已实现（同学 A） | W4 |
+| GET | `/api/organizer/assignments/stats` | ✅ 已实现（同学 A） | W4 |
+| DELETE | `/api/organizer/assignments/{assignment_id}` | ✅ 已实现（同学 A，手动移除） | W4 |
+| GET | `/api/organizer/progress` | 🔲 占位需实现（同学 C） | W5 |
+| GET | `/api/organizer/leaderboard` | 🔲 占位需实现（同学 C） | W5 |
 | **GET** | **`/api/organizer/export/evaluations`** | ❌ 需新增 | W10 |
 | **GET** | **`/api/organizer/export/leaderboard`** | ❌ 需新增 | W10 |
 | GET | `/api/organizer/posters/{poster_id}/qr` | 可选（或前端用 qr_code 生成） | W9 |
@@ -141,26 +140,19 @@
 |------|--------|------|
 | **认证** | 100% | 登录、JWT、角色校验 |
 | **Judge API** | 100% | 分配海报列表、获取/保存草稿、提交评价 |
-| **Organizer API** | 约 33% | 海报/评委 CRUD 已实现；分配、进度、排行榜等仅占位返回 |
+| **Organizer API** | 分配模块已完成，其余待 B/C 合并 | 同学 A：6 个 assignment 接口已实现；同学 B：posters/judges 上传、PATCH/DELETE poster；同学 C：progress、leaderboard、PATCH/DELETE judge |
 
-**已实现端点（9 个）**  
+**已实现端点（15 个）**  
 - `POST /api/auth/login`  
-- `GET /api/judge/posters`  
-- `GET /api/judge/evaluations/{poster_id}`  
-- `POST /api/judge/evaluations/{poster_id}/draft`  
-- `POST /api/judge/evaluations/{poster_id}/submit`  
+- `GET /api/judge/posters`、`GET /api/judge/evaluations/{poster_id}`、`POST .../draft`、`POST .../submit`  
 - `GET /api/organizer/posters`、`POST /api/organizer/posters`  
 - `GET /api/organizer/judges`、`POST /api/organizer/judges`  
+- `GET /api/organizer/assignments`、`POST /api/organizer/assignments`（手动）、`POST .../assignments/generate`、`POST .../assignments/confirm`、`GET .../assignments/stats`、`DELETE /api/organizer/assignments/{id}`  
 
-**仅占位、需实现的端点（8 个）**  
-- `POST /api/organizer/posters/upload`（CSV 导入海报）  
-- `POST /api/organizer/judges/upload`（CSV 导入评委）  
-- `GET /api/organizer/assignments`  
-- `POST /api/organizer/assignments/generate`（**自动分配评委**）  
-- `POST /api/organizer/assignments/confirm`  
-- `GET /api/organizer/assignments/stats`  
-- `GET /api/organizer/progress`  
-- `GET /api/organizer/leaderboard`  
+**仅占位、待 B/C 实现的端点（6 个）**  
+- `POST /api/organizer/posters/upload`、`POST /api/organizer/judges/upload`  
+- `GET /api/organizer/progress`、`GET /api/organizer/leaderboard`  
+- `PATCH/DELETE /api/organizer/posters/{id}`、`PATCH/DELETE /api/organizer/judges/{id}`（需新增路由）  
 
 ### 1.2 数据库
 
@@ -370,9 +362,13 @@ User 对象（建议同上增加 `judge_type`）。
 **Response 约定建议**  
 同 posters/upload：`{ "imported": n, "errors": [...] }`。
 
-#### GET `/api/organizer/assignments`（待实现）
+#### GET `/api/organizer/assignments`（已实现）
 
-**Response 约定建议**  
+**Query**（可选）  
+- `poster_id`：按海报筛选  
+- `judge_id`：按评委筛选  
+
+**Response 200**  
 ```json
 [
   {
@@ -389,9 +385,11 @@ User 对象（建议同上增加 `judge_type`）。
 ```  
 便于前端展示「谁评哪张海报」。
 
-#### POST `/api/organizer/assignments/generate`（待实现，自动分配）
+#### POST `/api/organizer/assignments/generate`（已实现，自动分配）
 
-**Request (JSON)**（可选，用于约束）  
+**行为**：先清空全部分配，再按每海报 3 external + 2 student 贪心均衡生成。
+
+**Request (JSON)**（可选，当前后端固定 3+2）  
 ```json
 {
   "judges_per_poster": 6,
@@ -401,34 +399,51 @@ User 对象（建议同上增加 `judge_type`）。
 ```  
 - 若为 null，可由后端按「公平性」自行分配（如尽量均衡 external/student 比例）。
 
-**Response 约定建议**  
+**Response 200**  
 ```json
 {
-  "generated": 36,
-  "assignments": [ /* 同上 Assignment 数组 */ ]
+  "generated": 30,
+  "message": "Successfully assigned 5 judges (3 external, 2 student) to each of 6 posters"
 }
 ```  
-或仅返回 `generated` 与列表，由前端再调 `GET /assignments` 拉取。
+前端可再调 `GET /assignments` 拉取列表。
 
-#### POST `/api/organizer/assignments/confirm`（待实现）
+#### POST `/api/organizer/assignments/confirm`（已实现）
 
 **Request**  
 可选 body `{}` 或 `{ "assignment_ids": [1,2,...] }`（若支持部分确认）。
 
-**Response 约定建议**  
+**Response 200**  
 ```json
-{ "message": "Assignments confirmed" }
+{ "message": "All assignments confirmed", "confirmed_count": 30 }
 ```
 
-#### GET `/api/organizer/assignments/stats`（待实现）
+#### POST `/api/organizer/assignments`（已实现，手动添加）
 
-**Response 约定建议**  
+**Request (JSON)**  
+```json
+{ "poster_id": 1, "judge_id": 5 }
+```
+
+**Response 200**  
+单个 Assignment 对象（含 `id`, `poster_id`, `judge_id`, `is_confirmed`, `assignment_type`: `"manual"`）。
+
+#### DELETE `/api/organizer/assignments/{assignment_id}`（已实现）
+
+**Response**：204 No Content。不删除该分配对应的 evaluation。
+
+#### GET `/api/organizer/assignments/stats`（已实现）
+
+**Response 200**  
 ```json
 {
   "total_posters": 6,
-  "total_judges": 40,
-  "assignments_made": 36,
-  "judges_per_poster": 6
+  "total_judges": 8,
+  "external_judges": 4,
+  "student_judges": 4,
+  "assignments_made": 30,
+  "avg_judges_per_poster": 5.0,
+  "avg_posters_per_judge": 3.75
 }
 ```
 

@@ -42,3 +42,6 @@ dist-ssr/
 # Docker
 .docker/
 
+# Local dev only (bypass login for API testing)
+backend/scripts/get_organizer_token.py
+

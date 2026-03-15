@@ -4,7 +4,10 @@ export interface Judge {
   id: number;
   name: string;
   email: string;
-  created_at: string;
+  role?: string;
+  judge_type?: string | null;
+  is_active?: boolean;
+  created_at?: string;
 }
 
 export interface Poster {
@@ -20,6 +23,8 @@ export interface Assignment {
   id: number;
   poster_id: number;
   judge_id: number;
+  is_confirmed?: boolean;
+  assignment_type?: string | null;
   poster: Poster;
   judge: Judge;
 }
@@ -27,8 +32,11 @@ export interface Assignment {
 export interface AssignmentStats {
   total_posters: number;
   total_judges: number;
+  external_judges: number;
+  student_judges: number;
   assignments_made: number;
-  judges_per_poster: number;
+  avg_judges_per_poster: number;
+  avg_posters_per_judge: number;
 }
 
 export interface ProgressStatus {
@@ -133,13 +141,30 @@ export const organizerApi = {
     return response.data;
   },
 
-  generateAssignments: async (): Promise<Assignment[]> => {
-    const response = await apiClient.post<Assignment[]>('/organizer/assignments/generate');
+  generateAssignments: async (): Promise<{ generated: number; message: string }> => {
+    const response = await apiClient.post<{ generated: number; message: string }>(
+      '/organizer/assignments/generate'
+    );
     return response.data;
   },
 
-  confirmAssignments: async (): Promise<void> => {
-    await apiClient.post('/organizer/assignments/confirm');
+  confirmAssignments: async (): Promise<{ message: string; confirmed_count: number }> => {
+    const response = await apiClient.post<{ message: string; confirmed_count: number }>(
+      '/organizer/assignments/confirm'
+    );
+    return response.data;
+  },
+
+  createAssignment: async (posterId: number, judgeId: number): Promise<Assignment> => {
+    const response = await apiClient.post<Assignment>('/organizer/assignments', {
+      poster_id: posterId,
+      judge_id: judgeId,
+    });
+    return response.data;
+  },
+
+  deleteAssignment: async (assignmentId: number): Promise<void> => {
+    await apiClient.delete(`/organizer/assignments/${assignmentId}`);
   },
 
   // Progress
