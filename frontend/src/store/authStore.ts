@@ -8,8 +8,10 @@ interface AuthState {
   userId: number | null;
   userRole: UserRole | null;
   isAuthenticated: boolean;
+  _hasHydrated: boolean;
   login: (token: string, userId: number, role: UserRole) => void;
   logout: () => void;
+  setHasHydrated: (state: boolean) => void;
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -19,6 +21,7 @@ export const useAuthStore = create<AuthState>()(
       userId: null,
       userRole: null,
       isAuthenticated: false,
+      _hasHydrated: false,
       login: (token, userId, role) =>
         set({
           token,
@@ -33,9 +36,17 @@ export const useAuthStore = create<AuthState>()(
           userRole: null,
           isAuthenticated: false,
         }),
+      setHasHydrated: (state) => {
+        set({
+          _hasHydrated: state,
+        });
+      },
     }),
     {
       name: 'auth-storage',
+      onRehydrateStorage: () => (state) => {
+        state?.setHasHydrated(true);
+      },
     }
   )
 );
