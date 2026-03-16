@@ -20,7 +20,8 @@ class PosterUpdate(BaseModel):
 
 class Poster(PosterBase):
     id: int
-    qr_code: str
+    # qr_code is optional in the DB model (nullable=True), so allow None here
+    qr_code: str | None = None
     created_at: datetime
 
     class Config:

@@ -1,4 +1,5 @@
-import { IonReactRouter, IonRouterOutlet } from '@ionic/react-router';
+import { IonReactRouter } from '@ionic/react-router';
+import { IonRouterOutlet } from '@ionic/react';
 import { Redirect, Route } from 'react-router-dom';
 import { AppRoutes } from './routes/AppRoutes';
 import { useAuthStore } from './store/authStore';
