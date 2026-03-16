@@ -19,7 +19,7 @@ from app.schemas.assignment import (
     JudgeSummary,
     AssignmentStatsResponse,
 )
-from app.core.security import get_password_hash
+from app.schemas.organizer import ProgressItem, LeaderboardItem, JudgeUpdate
 
 router = APIRouter()
 
@@ -522,20 +522,188 @@ def delete_assignment(
     return None
 
 
-@router.get("/progress")
+@router.get("/progress", response_model=List[ProgressItem])
 def get_progress(
-    current_user: User = Depends(get_current_organizer), db: Session = Depends(get_db)
-):
-    # TODO: Implement progress monitoring
-    return []
-
-
-@router.get("/leaderboard")
-def get_leaderboard(
-    category: str | None = None,
+    category: str | None = Query(None, description="Filter by poster category"),
     current_user: User = Depends(get_current_organizer),
     db: Session = Depends(get_db),
 ):
-    # TODO: Implement leaderboard calculation (60% external + 40% student)
-    return []
+    """评价进度监控：统计每张海报的分配数和已提交数，并标注 green/yellow/red 状态。"""
+    poster_query = db.query(Poster)
+    if category is not None:
+        poster_query = poster_query.filter(Poster.category == category)
+    posters = poster_query.all()
+
+    result: List[ProgressItem] = []
+    for poster in posters:
+        assigned_count = (
+            db.query(Assignment)
+            .filter(Assignment.poster_id == poster.id)
+            .count()
+        )
+        submitted_count = (
+            db.query(Evaluation)
+            .filter(
+                Evaluation.poster_id == poster.id,
+                Evaluation.submitted_at.isnot(None),
+            )
+            .count()
+        )
+
+        if submitted_count == 0:
+            poster_status = "red"
+        elif submitted_count < assigned_count:
+            poster_status = "yellow"
+        else:
+            poster_status = "green"
+
+        result.append(
+            ProgressItem(
+                poster_id=poster.id,
+                poster_title=poster.title,
+                category=poster.category.value if hasattr(poster.category, "value") else str(poster.category),
+                assigned_judges=assigned_count,
+                submitted_count=submitted_count,
+                status=poster_status,
+            )
+        )
+    return result
+
+
+@router.get("/leaderboard", response_model=List[LeaderboardItem])
+def get_leaderboard(
+    category: str | None = Query(None, description="Filter by poster category"),
+    current_user: User = Depends(get_current_organizer),
+    db: Session = Depends(get_db),
+):
+    """排行榜：external 平均×60% + student 平均×40%，按总分降序，含 in_progress 状态。"""
+    from app.models.user import JudgeType
+
+    poster_query = db.query(Poster)
+    if category is not None:
+        poster_query = poster_query.filter(Poster.category == category)
+    posters = poster_query.all()
+
+    items: List[LeaderboardItem] = []
+    for poster in posters:
+        submitted_evals = (
+            db.query(Evaluation)
+            .join(User, Evaluation.judge_id == User.id)
+            .filter(
+                Evaluation.poster_id == poster.id,
+                Evaluation.submitted_at.isnot(None),
+            )
+            .options(joinedload(Evaluation.judge))
+            .all()
+        )
+
+        external_scores: List[float] = []
+        student_scores: List[float] = []
+
+        for ev in submitted_evals:
+            weighted = ev.criteria1 * 0.3 + ev.criteria2 * 0.4 + ev.criteria3 * 0.3
+            judge_type = ev.judge.judge_type
+            if judge_type == JudgeType.EXTERNAL:
+                external_scores.append(weighted)
+            elif judge_type == JudgeType.STUDENT:
+                student_scores.append(weighted)
+
+        external_avg = sum(external_scores) / len(external_scores) if external_scores else 0.0
+        student_avg = sum(student_scores) / len(student_scores) if student_scores else 0.0
+        overall_score = external_avg * 0.6 + student_avg * 0.4
+
+        eval_count = len(submitted_evals)
+        if len(external_scores) >= 3 and len(student_scores) >= 2:
+            eval_status = "completed"
+        else:
+            eval_status = "in_progress"
+
+        items.append(
+            LeaderboardItem(
+                rank=0,  # placeholder, assigned after sorting
+                poster_id=poster.id,
+                title=poster.title,
+                category=poster.category.value if hasattr(poster.category, "value") else str(poster.category),
+                student_name=poster.student_name,
+                overall_score=round(overall_score, 4),
+                external_avg_score=round(external_avg, 4),
+                student_avg_score=round(student_avg, 4),
+                evaluation_count=eval_count,
+                status=eval_status,
+            )
+        )
+
+    # Sort descending by overall_score, assign rank
+    items.sort(key=lambda x: x.overall_score, reverse=True)
+    for idx, item in enumerate(items, start=1):
+        item.rank = idx
+
+    return items
+
+
+@router.patch("/judges/{judge_id}", response_model=UserSchema)
+def update_judge(
+    judge_id: int,
+    body: JudgeUpdate,
+    current_user: User = Depends(get_current_organizer),
+    db: Session = Depends(get_db),
+):
+    """编辑评委信息（partial update）：name / judge_type / is_active / password 均可选。"""
+    from app.models.user import UserRole, JudgeType
+    from app.core.security import get_password_hash
+
+    judge = (
+        db.query(User)
+        .filter(User.id == judge_id, User.role == UserRole.JUDGE)
+        .first()
+    )
+    if not judge:
+        raise HTTPException(status_code=404, detail="Judge not found")
+
+    if body.name is not None:
+        judge.name = body.name
+    if body.judge_type is not None:
+        judge.judge_type = JudgeType(body.judge_type)
+    if body.is_active is not None:
+        judge.is_active = body.is_active
+    if body.password is not None:
+        judge.hashed_password = get_password_hash(body.password)
+
+    db.commit()
+    db.refresh(judge)
+    return judge
+
+
+@router.delete("/judges/{judge_id}", status_code=200)
+def delete_judge(
+    judge_id: int,
+    current_user: User = Depends(get_current_organizer),
+    db: Session = Depends(get_db),
+):
+    """删除评委：若已有评价则软删除（is_active=False），同时硬删 assignments 记录。"""
+    from app.models.user import UserRole
+
+    judge = (
+        db.query(User)
+        .filter(User.id == judge_id, User.role == UserRole.JUDGE)
+        .first()
+    )
+    if not judge:
+        raise HTTPException(status_code=404, detail="Judge not found")
+
+    # 删除该评委的所有 assignments（硬删）
+    db.query(Assignment).filter(Assignment.judge_id == judge_id).delete(synchronize_session=False)
+
+    # 若已有任意状态的 evaluations，软删除保护历史数据
+    has_evaluations = (
+        db.query(Evaluation).filter(Evaluation.judge_id == judge_id).first() is not None
+    )
+    if has_evaluations:
+        judge.is_active = False
+        db.commit()
+        return {"message": "Judge deactivated (has evaluation history)"}
+
+    db.delete(judge)
+    db.commit()
+    return {"message": "Deleted"}
 
