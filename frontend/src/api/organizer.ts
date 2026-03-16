@@ -4,10 +4,10 @@ export interface Judge {
   id: number;
   name: string;
   email: string;
-  role?: string;
-  judge_type?: string | null;
-  is_active?: boolean;
-  created_at?: string;
+  role: string;
+  judge_type: 'external' | 'student' | null;
+  is_active: boolean;
+  created_at: string;
 }
 
 export interface Poster {
@@ -23,8 +23,9 @@ export interface Assignment {
   id: number;
   poster_id: number;
   judge_id: number;
-  is_confirmed?: boolean;
-  assignment_type?: string | null;
+  is_confirmed: boolean;
+  assignment_type: 'auto' | 'manual';
+  created_at: string;
   poster: Poster;
   judge: Judge;
 }
@@ -42,27 +43,30 @@ export interface AssignmentStats {
 export interface ProgressStatus {
   poster_id: number;
   poster_title: string;
-  category: string;
   assigned_judges: number;
-  completed_evaluations: number;
+  submitted_count: number;
   status: 'red' | 'yellow' | 'green';
 }
 
 export interface LeaderboardEntry {
+  rank: number;
   poster_id: number;
   title: string;
   category: string;
   student_name: string;
-  external_score: number;
-  student_score: number;
-  total_score: number;
-  rank: number;
+  overall_score: number;
+  external_avg_score: number;
+  student_avg_score: number;
+  evaluation_count: number;
 }
 
 export const organizerApi = {
   // Posters
-  getPosters: async (): Promise<Poster[]> => {
-    const response = await apiClient.get<Poster[]>('/organizer/posters');
+  getPosters: async (search?: string, category?: string): Promise<Poster[]> => {
+    const params: any = {};
+    if (search) params.search = search;
+    if (category) params.category = category;
+    const response = await apiClient.get<Poster[]>('/organizer/posters', { params });
     return response.data;
   },
 
@@ -72,7 +76,7 @@ export const organizerApi = {
   },
 
   updatePoster: async (id: number, poster: Partial<Poster>): Promise<Poster> => {
-    const response = await apiClient.put<Poster>(`/organizer/posters/${id}`, poster);
+    const response = await apiClient.patch<Poster>(`/organizer/posters/${id}`, poster);
     return response.data;
   },
 
@@ -96,18 +100,32 @@ export const organizerApi = {
   },
 
   // Judges
-  getJudges: async (): Promise<Judge[]> => {
-    const response = await apiClient.get<Judge[]>('/organizer/judges');
+  getJudges: async (search?: string, judge_type?: string): Promise<Judge[]> => {
+    const params: any = {};
+    if (search) params.search = search;
+    if (judge_type) params.judge_type = judge_type;
+    const response = await apiClient.get<Judge[]>('/organizer/judges', { params });
     return response.data;
   },
 
-  createJudge: async (judge: Omit<Judge, 'id' | 'created_at'>): Promise<Judge> => {
+  createJudge: async (judge: {
+    email: string;
+    name: string;
+    password: string;
+    role: 'judge';
+    judge_type: 'external' | 'student';
+  }): Promise<Judge> => {
     const response = await apiClient.post<Judge>('/organizer/judges', judge);
     return response.data;
   },
 
-  updateJudge: async (id: number, judge: Partial<Judge>): Promise<Judge> => {
-    const response = await apiClient.put<Judge>(`/organizer/judges/${id}`, judge);
+  updateJudge: async (id: number, judge: Partial<{
+    name: string;
+    password: string;
+    judge_type: 'external' | 'student';
+    is_active: boolean;
+  }>): Promise<Judge> => {
+    const response = await apiClient.patch<Judge>(`/organizer/judges/${id}`, judge);
     return response.data;
   },
 
@@ -168,8 +186,9 @@ export const organizerApi = {
   },
 
   // Progress
-  getProgress: async (): Promise<ProgressStatus[]> => {
-    const response = await apiClient.get<ProgressStatus[]>('/organizer/progress');
+  getProgress: async (category?: string): Promise<ProgressStatus[]> => {
+    const params = category ? { category } : {};
+    const response = await apiClient.get<ProgressStatus[]>('/organizer/progress', { params });
     return response.data;
   },
 
@@ -177,6 +196,27 @@ export const organizerApi = {
   getLeaderboard: async (category?: string): Promise<LeaderboardEntry[]> => {
     const params = category ? { category } : {};
     const response = await apiClient.get<LeaderboardEntry[]>('/organizer/leaderboard', { params });
+    return response.data;
+  },
+
+  // Export
+  exportEvaluations: async (category?: string, poster_id?: number): Promise<Blob> => {
+    const params: any = {};
+    if (category) params.category = category;
+    if (poster_id) params.poster_id = poster_id;
+    const response = await apiClient.get('/organizer/export/evaluations', {
+      params,
+      responseType: 'blob',
+    });
+    return response.data;
+  },
+
+  exportLeaderboard: async (category?: string): Promise<Blob> => {
+    const params = category ? { category } : {};
+    const response = await apiClient.get('/organizer/export/leaderboard', {
+      params,
+      responseType: 'blob',
+    });
     return response.data;
   },
 };

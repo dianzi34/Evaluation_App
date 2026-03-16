@@ -1,4 +1,3 @@
-import { IonRouterOutlet } from '@ionic/react';
 import { Redirect, Route, RouteComponentProps } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 
@@ -14,9 +13,15 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   allowedRoles,
   ...rest
 }) => {
-  const { isAuthenticated, userRole } = useAuthStore();
+  const { isAuthenticated, userRole, token, _hasHydrated } = useAuthStore();
 
-  if (!isAuthenticated) {
+  // Wait for hydration to complete before checking auth
+  if (!_hasHydrated) {
+    return null; // or a loading spinner
+  }
+
+  // Check both isAuthenticated and token to ensure auth state is valid
+  if (!isAuthenticated || !token) {
     return <Redirect to="/login" />;
   }
 

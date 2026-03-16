@@ -1,25 +1,32 @@
-import { IonReactRouter } from '@ionic/react-router';
+import { IonReactRouter, IonRouterOutlet } from '@ionic/react-router';
 import { Redirect, Route } from 'react-router-dom';
 import { AppRoutes } from './routes/AppRoutes';
 import { useAuthStore } from './store/authStore';
 
 function App() {
-  const { isAuthenticated, userRole } = useAuthStore();
+  const { isAuthenticated, userRole, _hasHydrated } = useAuthStore();
+
+  // Wait for hydration before making routing decisions
+  if (!_hasHydrated) {
+    return null; // or a loading spinner
+  }
 
   return (
     <IonReactRouter>
-      <Route exact path="/">
-        {isAuthenticated ? (
-          userRole === 'judge' ? (
-            <Redirect to="/judge/dashboard" />
+      <IonRouterOutlet>
+        <Route exact path="/">
+          {isAuthenticated ? (
+            userRole === 'judge' ? (
+              <Redirect to="/judge/dashboard" />
+            ) : (
+              <Redirect to="/organizer/dashboard" />
+            )
           ) : (
-            <Redirect to="/organizer/dashboard" />
-          )
-        ) : (
-          <Redirect to="/login" />
-        )}
-      </Route>
-      <AppRoutes />
+            <Redirect to="/login" />
+          )}
+        </Route>
+        <AppRoutes />
+      </IonRouterOutlet>
     </IonReactRouter>
   );
 }
