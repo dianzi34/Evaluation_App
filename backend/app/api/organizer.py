@@ -1,10 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Query
 from sqlalchemy.orm import Session, joinedload
 from typing import List
+import csv
+from io import StringIO
 from app.core.database import get_db
 from app.api.dependencies import get_current_organizer
-from app.models.user import User
-from app.models.poster import Poster
+from app.models.user import User, UserRole, JudgeType
+from app.models.poster import Poster, PosterCategory
 from app.models.evaluation import Evaluation
 from app.models.assignment import Assignment
 from app.schemas.poster import Poster as PosterSchema, PosterCreate, PosterUpdate
@@ -17,6 +19,7 @@ from app.schemas.assignment import (
     JudgeSummary,
     AssignmentStatsResponse,
 )
+from app.core.security import get_password_hash
 
 router = APIRouter()
 
@@ -52,15 +55,135 @@ async def upload_posters_csv(
     current_user: User = Depends(get_current_organizer),
     db: Session = Depends(get_db),
 ):
-    # TODO: Implement CSV parsing and bulk import
-    return {"imported": 0, "errors": []}
+    """CSV 批量导入海报：title, category, student_name 列必需。"""
+    content = await file.read()
+    try:
+        text = content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Failed to decode CSV file. Please use UTF-8 encoding.",
+        )
+
+    reader = csv.DictReader(StringIO(text))
+    required_fields = {"title", "category", "student_name"}
+    if not required_fields.issubset(set(reader.fieldnames or [])):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"CSV must contain columns: {', '.join(sorted(required_fields))}",
+        )
+
+    imported = 0
+    errors: list[dict] = []
+
+    valid_categories = {c.value for c in PosterCategory}
+
+    from uuid import uuid4
+
+    for row_index, row in enumerate(reader, start=2):  # 数据从第 2 行开始
+        title = (row.get("title") or "").strip()
+        category = (row.get("category") or "").strip()
+        student_name = (row.get("student_name") or "").strip()
+
+        if not title or not category or not student_name:
+            errors.append(
+                {
+                    "row": row_index,
+                    "message": "title, category and student_name are required",
+                }
+            )
+            continue
+
+        if category not in valid_categories:
+            errors.append({"row": row_index, "message": f"Invalid category: {category}"})
+            continue
+
+        qr_code = str(uuid4())
+        db_poster = Poster(
+            title=title,
+            category=category,
+            student_name=student_name,
+            qr_code=qr_code,
+        )
+        db.add(db_poster)
+        imported += 1
+
+    db.commit()
+
+    return {"imported": imported, "errors": errors}
+
+
+@router.patch("/posters/{poster_id}", response_model=PosterSchema)
+def update_poster(
+    poster_id: int,
+    poster_update: PosterUpdate,
+    current_user: User = Depends(get_current_organizer),
+    db: Session = Depends(get_db),
+):
+    db_poster = db.query(Poster).filter(Poster.id == poster_id).first()
+    if not db_poster:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Poster not found"
+        )
+
+    update_data = poster_update.dict(exclude_unset=True)
+
+    if "category" in update_data:
+        category_value = (update_data["category"] or "").strip()
+        valid_categories = {c.value for c in PosterCategory}
+        if category_value not in valid_categories:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid category: {category_value}",
+            )
+        db_poster.category = category_value
+        update_data.pop("category")
+
+    for field, value in update_data.items():
+        setattr(db_poster, field, value)
+
+    db.commit()
+    db.refresh(db_poster)
+    return db_poster
+
+
+@router.delete("/posters/{poster_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_poster(
+    poster_id: int,
+    current_user: User = Depends(get_current_organizer),
+    db: Session = Depends(get_db),
+):
+    db_poster = db.query(Poster).filter(Poster.id == poster_id).first()
+    if not db_poster:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Poster not found"
+        )
+
+    # 若已有已提交评价，根据需求禁止删除
+    has_submitted_evaluations = (
+        db.query(Evaluation)
+        .filter(Evaluation.poster_id == poster_id, Evaluation.submitted_at.isnot(None))
+        .first()
+        is not None
+    )
+    if has_submitted_evaluations:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot delete poster with submitted evaluations",
+        )
+
+    # 删除相关 assignments 再删 poster
+    db.query(Assignment).filter(Assignment.poster_id == poster_id).delete()
+    db.delete(db_poster)
+    db.commit()
+
+    return None
 
 
 @router.get("/judges", response_model=List[UserSchema])
 def get_judges(
     current_user: User = Depends(get_current_organizer), db: Session = Depends(get_db)
 ):
-    from app.models.user import UserRole
     judges = db.query(User).filter(User.role == UserRole.JUDGE).all()
     return judges
 
@@ -71,8 +194,6 @@ def create_judge(
     current_user: User = Depends(get_current_organizer),
     db: Session = Depends(get_db),
 ):
-    from app.models.user import UserRole
-    from app.core.security import get_password_hash
     if judge.role != UserRole.JUDGE:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -83,6 +204,7 @@ def create_judge(
         email=judge.email,
         name=judge.name,
         role=judge.role,
+        judge_type=judge.judge_type,
         hashed_password=hashed_password,
     )
     db.add(db_judge)
@@ -97,8 +219,88 @@ async def upload_judges_csv(
     current_user: User = Depends(get_current_organizer),
     db: Session = Depends(get_db),
 ):
-    # TODO: Implement CSV parsing and bulk import
-    return {"imported": 0, "errors": []}
+    """CSV 批量导入评委：email, name, judge_type 列必需。密码统一默认 1234。"""
+    content = await file.read()
+    try:
+        text = content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Failed to decode CSV file. Please use UTF-8 encoding.",
+        )
+
+    reader = csv.DictReader(StringIO(text))
+    required_fields = {"email", "name", "judge_type"}
+    if not required_fields.issubset(set(reader.fieldnames or [])):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"CSV must contain columns: {', '.join(sorted(required_fields))}",
+        )
+
+    imported = 0
+    errors: list[dict] = []
+
+    existing_emails = {email for (email,) in db.query(User.email).all()}
+    file_emails: set[str] = set()
+
+    for row_index, row in enumerate(reader, start=2):
+        email = (row.get("email") or "").strip()
+        name = (row.get("name") or "").strip()
+        judge_type_str = (row.get("judge_type") or "").strip().lower()
+
+        if not email or not name or not judge_type_str:
+            errors.append(
+                {
+                    "row": row_index,
+                    "message": "email, name and judge_type are required",
+                }
+            )
+            continue
+
+        if email in file_emails:
+            errors.append(
+                {"row": row_index, "message": f"Duplicate email in file: {email}"}
+            )
+            continue
+        file_emails.add(email)
+
+        if email in existing_emails:
+            errors.append(
+                {"row": row_index, "message": f"Email already exists: {email}"}
+            )
+            continue
+
+        if judge_type_str not in {
+            JudgeType.EXTERNAL.value,
+            JudgeType.STUDENT.value,
+        }:
+            errors.append(
+                {
+                    "row": row_index,
+                    "message": f"Invalid judge_type: {judge_type_str}",
+                }
+            )
+            continue
+
+        judge_type = JudgeType(judge_type_str)
+        default_password = "1234"
+        hashed_password = get_password_hash(default_password)
+
+        db_judge = User(
+            email=email,
+            name=name,
+            role=UserRole.JUDGE,
+            judge_type=judge_type,
+            hashed_password=hashed_password,
+        )
+        db.add(db_judge)
+        existing_emails.add(email)
+        imported += 1
+
+    db.commit()
+
+    return {"imported": imported, "errors": errors}
+
 
 
 @router.get("/assignments", response_model=List[AssignmentWithDetails])

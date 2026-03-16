@@ -13,6 +13,7 @@ class PosterCategory(str, enum.Enum):
     CYBERSECURITY = "Cybersecurity"
     GAME_DEVELOPMENT = "Game Development"
     UX_UI = "UX/UI Design"
+    RESEARCH_CAPSTONE = "Research/Capstone"
     OTHER = "Other"
 
 

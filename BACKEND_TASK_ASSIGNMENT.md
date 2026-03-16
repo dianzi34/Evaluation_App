@@ -159,19 +159,20 @@ Web Dashboard,Web Development,Bob
 ---
 
 ### 2. POST `/api/organizer/judges/upload`
-**功能**：CSV 批量导入评委  
+**功能**：CSV 批量导入评委（由 Organizer 填写，非评委本人）  
 **状态**：占位（已有路由，需填充逻辑）  
 **实现要点**：
 - 接收 CSV 文件
-- 预期列：`email`, `name`, **`judge_type`（external/student，必填）**，`password`（可选，默认 `1234`）
-- 校验：email 格式、judge_type 必须是 `external` 或 `student`
-- 写入 `users` 表，`role = 'judge'`，**必须写入 `judge_type`**（供分配算法与排行榜 60%/40% 计分使用），密码需 hash
+- 预期列：**`email`**（发给该评委的**登录账号**，临时邮箱或用户名均可，唯一）、**`name`**、**`judge_type`**（`external` / `student`，必填，由 organizer 填）
+- **不要求评委填 NEU 邮箱**；密码统一写死：导入时**一律使用默认密码 `1234`**（hash 后写入），CSV 可不含 password 列
+- 校验：`email`/登录名唯一（表内 + 库内不重复）、judge_type 必须是 `external` 或 `student`
+- 写入 `users` 表，`role = 'judge'`，**必须写入 `judge_type`**（供分配 3 外+2 学 与 60%/40% 计分）
 
 **CSV 示例**：
 ```csv
-email,name,judge_type,password
-john@example.com,John Doe,external,1234
-jane@example.com,Jane Smith,student,1234
+email,name,judge_type
+external_judge_1@showcase.local,John Doe,external
+student_judge_1@showcase.local,Jane Smith,student
 ```
 
 **返回示例**：
