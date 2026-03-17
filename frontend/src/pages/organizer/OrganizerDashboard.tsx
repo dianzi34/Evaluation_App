@@ -12,6 +12,7 @@ import {
 } from '@ionic/react';
 import { useHistory } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
+import { BackButton } from '../../components/navigation/BackButton';
 
 export const OrganizerDashboard: React.FC = () => {
   const history = useHistory();
@@ -26,6 +27,7 @@ export const OrganizerDashboard: React.FC = () => {
     <IonPage>
       <IonHeader>
         <IonToolbar>
+          <BackButton to="/login" />
           <IonTitle>Organizer Dashboard</IonTitle>
           <IonButton slot="end" onClick={handleLogout}>
             Logout

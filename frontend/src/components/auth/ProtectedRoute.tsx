@@ -8,6 +8,12 @@ interface ProtectedRouteProps {
   allowedRoles: ('judge' | 'organizer')[];
 }
 
+/**
+ * Ionic React Router requires that ProtectedRoute ALWAYS renders a <Route> —
+ * never a bare <Redirect> or null at the top level. The auth check must live
+ * inside Route's `render` prop so Ionic's StackManager doesn't enter an
+ * infinite forceUpdate loop (Maximum update depth exceeded).
+ */
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   component: Component,
   allowedRoles,
@@ -15,20 +21,25 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 }) => {
   const { isAuthenticated, userRole, token, _hasHydrated } = useAuthStore();
 
-  // Wait for hydration to complete before checking auth
-  if (!_hasHydrated) {
-    return null; // or a loading spinner
-  }
+  return (
+    <Route
+      {...rest}
+      render={(props) => {
+        // Wait for Zustand localStorage hydration before making routing decisions
+        if (!_hasHydrated) return null;
 
-  // Check both isAuthenticated and token to ensure auth state is valid
-  if (!isAuthenticated || !token) {
-    return <Redirect to="/login" />;
-  }
+        if (!isAuthenticated || !token) {
+          return <Redirect to="/login" />;
+        }
 
-  if (userRole && !allowedRoles.includes(userRole)) {
-    return <Redirect to="/" />;
-  }
+        if (userRole && !allowedRoles.includes(userRole)) {
+          const fallback = userRole === 'judge' ? '/judge/dashboard' : '/organizer/dashboard';
+          return <Redirect to={fallback} />;
+        }
 
-  return <Route {...rest} component={Component} />;
+        return <Component {...props} />;
+      }}
+    />
+  );
 };
 
