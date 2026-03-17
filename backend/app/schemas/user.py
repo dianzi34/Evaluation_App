@@ -17,6 +17,7 @@ class UserCreate(UserBase):
 class User(UserBase):
     id: int
     is_active: bool
+    is_available_for_event: bool = False
     created_at: datetime
 
     class Config:

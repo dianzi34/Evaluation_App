@@ -4,11 +4,13 @@ from typing import List
 import csv
 from io import StringIO
 from app.core.database import get_db
+from app.core.security import get_password_hash
 from app.api.dependencies import get_current_organizer
 from app.models.user import User, UserRole, JudgeType
 from app.models.poster import Poster, PosterCategory
 from app.models.evaluation import Evaluation
 from app.models.assignment import Assignment
+from app.models.event_setting import EventSetting
 from app.schemas.poster import Poster as PosterSchema, PosterCreate, PosterUpdate
 from app.schemas.user import User as UserSchema, UserCreate
 from app.schemas.assignment import (
@@ -19,7 +21,7 @@ from app.schemas.assignment import (
     JudgeSummary,
     AssignmentStatsResponse,
 )
-from app.schemas.organizer import ProgressItem, LeaderboardItem, JudgeUpdate
+from app.schemas.organizer import ProgressItem, LeaderboardItem, JudgeUpdate, EvaluationWindowResponse, EvaluationWindowUpdate
 
 router = APIRouter()
 
@@ -399,7 +401,11 @@ def generate_assignments(
     posters = db.query(Poster).all()
     judges = (
         db.query(User)
-        .filter(User.role == UserRole.JUDGE, User.judge_type.isnot(None))
+        .filter(
+            User.role == UserRole.JUDGE,
+            User.judge_type.isnot(None),
+            User.is_available_for_event == True,
+        )
         .all()
     )
     external_judges = [j for j in judges if j.judge_type == JudgeType.EXTERNAL]
@@ -408,7 +414,10 @@ def generate_assignments(
     if not posters:
         raise HTTPException(status_code=400, detail="No posters to assign")
     if not judges:
-        raise HTTPException(status_code=400, detail="No judges available (need judge_type set)")
+        raise HTTPException(
+            status_code=400,
+            detail="No judges available. Ensure judges have judge_type set and have checked in (is_available_for_event).",
+        )
 
     # Clear existing assignments (full regenerate)
     db.query(Assignment).delete()
@@ -650,8 +659,6 @@ def update_judge(
 ):
     """编辑评委信息（partial update）：name / judge_type / is_active / password 均可选。"""
     from app.models.user import UserRole, JudgeType
-    from app.core.security import get_password_hash
-
     judge = (
         db.query(User)
         .filter(User.id == judge_id, User.role == UserRole.JUDGE)
@@ -666,6 +673,8 @@ def update_judge(
         judge.judge_type = JudgeType(body.judge_type)
     if body.is_active is not None:
         judge.is_active = body.is_active
+    if body.is_available_for_event is not None:
+        judge.is_available_for_event = body.is_available_for_event
     if body.password is not None:
         judge.hashed_password = get_password_hash(body.password)
 
@@ -706,4 +715,38 @@ def delete_judge(
     db.delete(judge)
     db.commit()
     return {"message": "Deleted"}
+
+
+def _get_or_create_event_setting(db: Session) -> EventSetting:
+    row = db.query(EventSetting).filter(EventSetting.id == 1).first()
+    if not row:
+        row = EventSetting(id=1, evaluation_open=True)
+        db.add(row)
+        db.commit()
+        db.refresh(row)
+    return row
+
+
+@router.get("/settings/evaluation-window", response_model=EvaluationWindowResponse)
+def get_evaluation_window(
+    current_user: User = Depends(get_current_organizer),
+    db: Session = Depends(get_db),
+):
+    """Get scoring window open/closed. When closed, judges cannot draft/submit/resubmit."""
+    row = _get_or_create_event_setting(db)
+    return EvaluationWindowResponse(evaluation_open=row.evaluation_open)
+
+
+@router.patch("/settings/evaluation-window", response_model=EvaluationWindowResponse)
+def update_evaluation_window(
+    body: EvaluationWindowUpdate,
+    current_user: User = Depends(get_current_organizer),
+    db: Session = Depends(get_db),
+):
+    """Open or close the scoring window."""
+    row = _get_or_create_event_setting(db)
+    row.evaluation_open = body.evaluation_open
+    db.commit()
+    db.refresh(row)
+    return EvaluationWindowResponse(evaluation_open=row.evaluation_open)
 

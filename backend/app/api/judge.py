@@ -7,10 +7,94 @@ from app.models.user import User
 from app.models.poster import Poster
 from app.models.evaluation import Evaluation
 from app.models.assignment import Assignment
+from app.models.event_setting import EventSetting
 from app.schemas.poster import Poster as PosterSchema
 from app.schemas.evaluation import Evaluation as EvaluationSchema, EvaluationCreate
+from pydantic import BaseModel
 
 router = APIRouter()
+
+
+class JudgeMeResponse(BaseModel):
+    id: int
+    email: str
+    name: str
+    judge_type: str | None
+    is_available_for_event: bool
+
+    class Config:
+        from_attributes = True
+
+
+class PendingTaskItem(BaseModel):
+    poster_id: int
+    title: str
+    category: str
+
+    class Config:
+        from_attributes = True
+
+
+class TasksSummaryResponse(BaseModel):
+    assigned_count: int
+    submitted_count: int
+    pending: List[PendingTaskItem]
+
+
+@router.get("/me", response_model=JudgeMeResponse)
+def get_me(current_user: User = Depends(get_current_judge)):
+    """Return current judge profile including check-in status. Used to decide whether to show check-in card."""
+    return JudgeMeResponse(
+        id=current_user.id,
+        email=current_user.email,
+        name=current_user.name,
+        judge_type=current_user.judge_type.value if current_user.judge_type else None,
+        is_available_for_event=current_user.is_available_for_event or False,
+    )
+
+
+@router.post("/checkin")
+def checkin(
+    current_user: User = Depends(get_current_judge), db: Session = Depends(get_db)
+):
+    """Mark current judge as checked in for the event. Only checked-in judges are included in auto-assignment."""
+    current_user.is_available_for_event = True
+    db.commit()
+    return {"message": "Checked in successfully", "is_available_for_event": True}
+
+
+@router.get("/tasks/summary", response_model=TasksSummaryResponse)
+def get_tasks_summary(
+    current_user: User = Depends(get_current_judge), db: Session = Depends(get_db)
+):
+    """Return assigned count, submitted count, and list of pending (not yet submitted) posters for the current judge."""
+    assignments = db.query(Assignment).filter(Assignment.judge_id == current_user.id).all()
+    assigned_count = len(assignments)
+    submitted_count = 0
+    pending_items: List[PendingTaskItem] = []
+    for a in assignments:
+        ev = (
+            db.query(Evaluation)
+            .filter(Evaluation.poster_id == a.poster_id, Evaluation.judge_id == current_user.id)
+            .first()
+        )
+        if ev and ev.submitted_at is not None:
+            submitted_count += 1
+        else:
+            poster = db.query(Poster).filter(Poster.id == a.poster_id).first()
+            if poster:
+                pending_items.append(
+                    PendingTaskItem(
+                        poster_id=poster.id,
+                        title=poster.title,
+                        category=poster.category.value if hasattr(poster.category, "value") else str(poster.category),
+                    )
+                )
+    return TasksSummaryResponse(
+        assigned_count=assigned_count,
+        submitted_count=submitted_count,
+        pending=pending_items,
+    )
 
 
 @router.get("/posters", response_model=List[PosterSchema])
@@ -37,6 +121,11 @@ def get_evaluation(
     return evaluation
 
 
+def _is_evaluation_open(db: Session) -> bool:
+    row = db.query(EventSetting).filter(EventSetting.id == 1).first()
+    return row.evaluation_open if row else True
+
+
 @router.post("/evaluations/{poster_id}/draft")
 def save_draft(
     poster_id: int,
@@ -44,6 +133,11 @@ def save_draft(
     current_user: User = Depends(get_current_judge),
     db: Session = Depends(get_db),
 ):
+    if not _is_evaluation_open(db):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Scoring window is closed",
+        )
     # Check if assignment exists
     assignment = (
         db.query(Assignment)
@@ -96,6 +190,11 @@ def submit_evaluation(
     current_user: User = Depends(get_current_judge),
     db: Session = Depends(get_db),
 ):
+    if not _is_evaluation_open(db):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Scoring window is closed",
+        )
     # Check if assignment exists
     assignment = (
         db.query(Assignment)
@@ -108,18 +207,12 @@ def submit_evaluation(
             detail="Poster not assigned to this judge",
         )
 
-    # Get or create evaluation
+    # Get or create evaluation (resubmit allowed: update and refresh submitted_at)
     evaluation = (
         db.query(Evaluation)
         .filter(Evaluation.poster_id == poster_id, Evaluation.judge_id == current_user.id)
         .first()
     )
-
-    if evaluation and evaluation.submitted_at:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Evaluation already submitted",
-        )
 
     from datetime import datetime
     if evaluation:

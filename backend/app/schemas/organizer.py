@@ -37,4 +37,15 @@ class JudgeUpdate(BaseModel):
     name: str | None = None
     judge_type: Literal["external", "student"] | None = None
     is_active: bool | None = None
+    is_available_for_event: bool | None = None
     password: str | None = None
+
+
+class EvaluationWindowResponse(BaseModel):
+    """GET /organizer/settings/evaluation-window"""
+    evaluation_open: bool
+
+
+class EvaluationWindowUpdate(BaseModel):
+    """PATCH /organizer/settings/evaluation-window"""
+    evaluation_open: bool
