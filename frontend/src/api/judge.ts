@@ -30,7 +30,47 @@ export interface EvaluationRequest {
   comments?: string;
 }
 
+export interface JudgeMe {
+  id: number;
+  email: string;
+  name: string;
+  judge_type: string | null;
+  is_available_for_event: boolean;
+}
+
+export interface CheckinResponse {
+  message: string;
+  is_available_for_event: boolean;
+}
+
+export interface PendingTaskItem {
+  poster_id: number;
+  title: string;
+  category: string;
+}
+
+export interface TasksSummary {
+  assigned_count: number;
+  submitted_count: number;
+  pending: PendingTaskItem[];
+}
+
 export const judgeApi = {
+  getMe: async (): Promise<JudgeMe> => {
+    const response = await apiClient.get<JudgeMe>('/judge/me');
+    return response.data;
+  },
+
+  checkin: async (): Promise<CheckinResponse> => {
+    const response = await apiClient.post<CheckinResponse>('/judge/checkin');
+    return response.data;
+  },
+
+  getTasksSummary: async (): Promise<TasksSummary> => {
+    const response = await apiClient.get<TasksSummary>('/judge/tasks/summary');
+    return response.data;
+  },
+
   getAssignedPosters: async (): Promise<Poster[]> => {
     const response = await apiClient.get<Poster[]>('/judge/posters');
     return response.data;

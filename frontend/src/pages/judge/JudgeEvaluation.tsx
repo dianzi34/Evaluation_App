@@ -10,6 +10,7 @@ import {
   IonTextarea,
   IonTitle,
   IonToolbar,
+  useIonToast,
 } from '@ionic/react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -21,6 +22,7 @@ export const JudgeEvaluation: React.FC = () => {
   const { posterId } = useParams<{ posterId: string }>();
   const history = useHistory();
   const queryClient = useQueryClient();
+  const [present] = useIonToast();
   const { saveDraft, getDraft } = useEvaluationStore();
 
   const [criteria1, setCriteria1] = useState<number>(3);
@@ -77,7 +79,17 @@ export const JudgeEvaluation: React.FC = () => {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['evaluation', posterId] });
+      queryClient.invalidateQueries({ queryKey: ['judge-tasks-summary'] });
       history.push(`/judge/review/${posterId}`);
+    },
+    onError: (err: any) => {
+      const status = err.response?.status;
+      const detail = err.response?.data?.detail;
+      if (status === 403 || detail === 'Scoring window is closed') {
+        present({ message: 'Scoring window is closed.', duration: 3000, color: 'warning' });
+      } else {
+        present({ message: detail || 'Submit failed', duration: 3000, color: 'danger' });
+      }
     },
   });
 
