@@ -1,4 +1,5 @@
-import { apiClient } from './client';
+import { apiClient, API_BASE_URL_FULL } from './client';
+import { useAuthStore } from '../store/authStore';
 
 export interface Judge {
   id: number;
@@ -87,16 +88,17 @@ export const organizerApi = {
   uploadPostersCSV: async (file: File): Promise<{ imported: number; errors: string[] }> => {
     const formData = new FormData();
     formData.append('file', file);
-    const response = await apiClient.post<{ imported: number; errors: string[] }>(
-      '/organizer/posters/upload',
-      formData,
-      {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      }
-    );
-    return response.data;
+    const token = useAuthStore.getState().token;
+    const res = await fetch(`${API_BASE_URL_FULL}/organizer/posters/upload`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: res.statusText }));
+      throw Object.assign(new Error(err.detail || 'Upload failed'), { response: { data: err } });
+    }
+    return res.json();
   },
 
   // Judges
@@ -133,19 +135,24 @@ export const organizerApi = {
     await apiClient.delete(`/organizer/judges/${id}`);
   },
 
-  uploadJudgesCSV: async (file: File): Promise<{ imported: number; errors: string[] }> => {
+  uploadJudgesCSV: async (file: File): Promise<{
+    imported: number;
+    errors: Array<{ row?: number; message?: string }>;
+    judges?: Judge[];
+  }> => {
     const formData = new FormData();
     formData.append('file', file);
-    const response = await apiClient.post<{ imported: number; errors: string[] }>(
-      '/organizer/judges/upload',
-      formData,
-      {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      }
-    );
-    return response.data;
+    const token = useAuthStore.getState().token;
+    const res = await fetch(`${API_BASE_URL_FULL}/organizer/judges/upload`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: res.statusText }));
+      throw Object.assign(new Error(err.detail || 'Upload failed'), { response: { data: err } });
+    }
+    return res.json();
   },
 
   // Assignments

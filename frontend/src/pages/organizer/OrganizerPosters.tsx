@@ -56,8 +56,9 @@ export const OrganizerPosters: React.FC = () => {
   // Create poster mutation
   const createMutation = useMutation({
     mutationFn: organizerApi.createPoster,
-    onSuccess: () => {
+    onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ['posters'] });
+      await queryClient.refetchQueries({ queryKey: ['posters'] });
       setShowAddModal(false);
       setFormData({ title: '', category: '', student_name: '' });
       present({ message: 'Poster created successfully', duration: 2000, color: 'success' });
@@ -70,8 +71,9 @@ export const OrganizerPosters: React.FC = () => {
   // Update poster mutation
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: Partial<Poster> }) => organizerApi.updatePoster(id, data),
-    onSuccess: () => {
+    onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ['posters'] });
+      await queryClient.refetchQueries({ queryKey: ['posters'] });
       setShowEditModal(false);
       setSelectedPoster(null);
       setFormData({ title: '', category: '', student_name: '' });
@@ -85,8 +87,9 @@ export const OrganizerPosters: React.FC = () => {
   // Delete poster mutation
   const deleteMutation = useMutation({
     mutationFn: organizerApi.deletePoster,
-    onSuccess: () => {
+    onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ['posters'] });
+      await queryClient.refetchQueries({ queryKey: ['posters'] });
       present({ message: 'Poster deleted successfully', duration: 2000, color: 'success' });
     },
     onError: (error: any) => {
@@ -97,8 +100,9 @@ export const OrganizerPosters: React.FC = () => {
   // CSV upload mutation
   const uploadMutation = useMutation({
     mutationFn: organizerApi.uploadPostersCSV,
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       queryClient.invalidateQueries({ queryKey: ['posters'] });
+      await queryClient.refetchQueries({ queryKey: ['posters'] });
       setShowUploadModal(false);
       setCsvFile(null);
       const message = `Successfully imported ${data.imported} poster(s)${data.errors.length > 0 ? `. ${data.errors.length} error(s).` : ''}`;
@@ -192,6 +196,11 @@ export const OrganizerPosters: React.FC = () => {
             Upload CSV
           </IonButton>
         </div>
+
+        {/* Total count */}
+        <p className="text-gray-600 mb-2">
+          Total: {isLoading ? '—' : (posters ?? []).length} poster{(posters ?? []).length === 1 ? '' : 's'}
+        </p>
 
         {/* Poster List */}
         {isLoading ? (

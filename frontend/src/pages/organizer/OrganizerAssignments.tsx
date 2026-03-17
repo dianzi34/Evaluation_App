@@ -1,4 +1,5 @@
 import {
+  IonBadge,
   IonButton,
   IonCard,
   IonCardContent,
@@ -10,17 +11,57 @@ import {
   IonLabel,
   IonList,
   IonPage,
+  IonSelect,
+  IonSelectOption,
   IonTitle,
   IonToolbar,
   useIonToast,
 } from '@ionic/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { organizerApi, Assignment, AssignmentStats } from '../../api/organizer';
+import { useMemo, useState } from 'react';
+import { organizerApi, Assignment } from '../../api/organizer';
+
+const REQUIRED_EXTERNAL = 3;
+const REQUIRED_STUDENT = 2;
+
+type FilterStatus = 'all' | 'complete' | 'incomplete';
+
+interface PosterGroup {
+  posterId: number;
+  poster: { id: number; title: string; category: string; student_name: string };
+  assignments: Assignment[];
+  externalCount: number;
+  studentCount: number;
+  isComplete: boolean;
+}
+
+function groupByPoster(assignments: Assignment[]): PosterGroup[] {
+  const byPoster = new Map<number, Assignment[]>();
+  for (const a of assignments) {
+    const id = a.poster_id ?? a.poster?.id;
+    if (!byPoster.has(id)) byPoster.set(id, []);
+    byPoster.get(id)!.push(a);
+  }
+  const groups: PosterGroup[] = [];
+  byPoster.forEach((list, posterId) => {
+    const poster = list[0].poster;
+    const externalCount = list.filter((a) => (a.judge?.judge_type ?? '') === 'external').length;
+    const studentCount = list.filter((a) => (a.judge?.judge_type ?? '') === 'student').length;
+    groups.push({
+      posterId,
+      poster: { id: poster.id, title: poster.title, category: poster.category, student_name: poster.student_name },
+      assignments: list,
+      externalCount,
+      studentCount,
+      isComplete: externalCount >= REQUIRED_EXTERNAL && studentCount >= REQUIRED_STUDENT,
+    });
+  });
+  return groups.sort((a, b) => a.poster.title.localeCompare(b.poster.title));
+}
 
 export const OrganizerAssignments: React.FC = () => {
   const [showPreview, setShowPreview] = useState(false);
-  const [generatedAssignments, setGeneratedAssignments] = useState<Assignment[]>([]);
+  const [statusFilter, setStatusFilter] = useState<FilterStatus>('all');
   const [present] = useIonToast();
   const queryClient = useQueryClient();
 
@@ -36,13 +77,14 @@ export const OrganizerAssignments: React.FC = () => {
     queryFn: organizerApi.getAssignmentStats,
   });
 
-  // Generate assignments mutation
+  // Generate assignments mutation (backend returns { generated, message }; we refetch list)
   const generateMutation = useMutation({
     mutationFn: organizerApi.generateAssignments,
-    onSuccess: (data) => {
-      setGeneratedAssignments(data);
+    onSuccess: async (data) => {
+      await queryClient.invalidateQueries({ queryKey: ['assignments'] });
+      await queryClient.refetchQueries({ queryKey: ['assignments'] });
       setShowPreview(true);
-      present({ message: `Generated ${data.length} assignments`, duration: 2000, color: 'success' });
+      present({ message: data.message || `Generated ${data.generated} assignments`, duration: 2000, color: 'success' });
     },
     onError: (error: any) => {
       present({ message: error.response?.data?.detail || 'Failed to generate assignments', duration: 3000, color: 'danger' });
@@ -56,7 +98,6 @@ export const OrganizerAssignments: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['assignments'] });
       queryClient.invalidateQueries({ queryKey: ['assignment-stats'] });
       setShowPreview(false);
-      setGeneratedAssignments([]);
       present({ message: 'Assignments confirmed successfully', duration: 2000, color: 'success' });
     },
     onError: (error: any) => {
@@ -78,10 +119,17 @@ export const OrganizerAssignments: React.FC = () => {
 
   const handleCancelPreview = () => {
     setShowPreview(false);
-    setGeneratedAssignments([]);
   };
 
-  const displayAssignments = showPreview ? generatedAssignments : assignments || [];
+  const displayAssignments = assignments || [];
+
+  // Group by poster and apply filter
+  const posterGroups = useMemo(() => {
+    const groups = groupByPoster(displayAssignments);
+    if (statusFilter === 'complete') return groups.filter((g) => g.isComplete);
+    if (statusFilter === 'incomplete') return groups.filter((g) => !g.isComplete);
+    return groups;
+  }, [displayAssignments, statusFilter]);
 
   return (
     <IonPage>
@@ -108,7 +156,7 @@ export const OrganizerAssignments: React.FC = () => {
                 <strong>Assignments Made:</strong> {stats.assignments_made}
               </p>
               <p>
-                <strong>Judges per Poster:</strong> {stats.judges_per_poster}
+                <strong>Target per Poster:</strong> {REQUIRED_EXTERNAL} external, {REQUIRED_STUDENT} student
               </p>
             </IonCardContent>
           </IonCard>
@@ -143,35 +191,61 @@ export const OrganizerAssignments: React.FC = () => {
           </IonCard>
         )}
 
-        {/* Assignments List */}
+        {/* Filter: All | Complete | Incomplete */}
+        {displayAssignments.length > 0 && (
+          <IonItem className="mb-3">
+            <IonLabel>Show</IonLabel>
+            <IonSelect
+              value={statusFilter}
+              onIonChange={(e) => setStatusFilter(e.detail.value as FilterStatus)}
+              interface="popover"
+            >
+              <IonSelectOption value="all">All posters</IonSelectOption>
+              <IonSelectOption value="complete">Complete (3 external + 2 student)</IonSelectOption>
+              <IonSelectOption value="incomplete">Incomplete</IonSelectOption>
+            </IonSelect>
+          </IonItem>
+        )}
+
+        {/* Assignments by Poster (one section per poster) */}
         {assignmentsLoading || statsLoading ? (
           <p>Loading...</p>
-        ) : displayAssignments && displayAssignments.length > 0 ? (
+        ) : posterGroups.length > 0 ? (
           <IonList>
-            {displayAssignments.map((assignment) => (
-              <IonCard key={assignment.id}>
-                <IonCardHeader>
-                  <IonCardTitle>{assignment.poster.title}</IonCardTitle>
+            {posterGroups.map((group) => (
+              <IonCard
+                key={group.posterId}
+                style={{
+                  borderLeftWidth: '4px',
+                  borderLeftStyle: 'solid',
+                  borderLeftColor: group.isComplete ? 'var(--ion-color-success)' : 'var(--ion-color-danger)',
+                }}
+              >
+                <IonCardHeader className="flex flex-row items-center justify-between gap-2">
+                  <IonCardTitle className="flex-1">{group.poster.title}</IonCardTitle>
+                  <IonBadge color={group.isComplete ? 'success' : 'danger'}>
+                    {group.isComplete ? 'Active' : 'Incomplete'}
+                  </IonBadge>
                 </IonCardHeader>
                 <IonCardContent>
-                  <p>
-                    <strong>Category:</strong> {assignment.poster.category}
+                  <p className="text-gray-600 mb-2">
+                    <strong>Category:</strong> {group.poster.category} · <strong>Student:</strong> {group.poster.student_name}
                   </p>
-                  <p>
-                    <strong>Student:</strong> {assignment.poster.student_name}
+                  <p
+                    className={`text-sm font-medium mb-2 ${group.isComplete ? 'text-green-700' : 'text-red-700'}`}
+                  >
+                    {group.isComplete
+                      ? `✓ ${group.externalCount} external, ${group.studentCount} student (meets target)`
+                      : `Need ${REQUIRED_EXTERNAL} external, ${REQUIRED_STUDENT} student — have ${group.externalCount} external, ${group.studentCount} student`}
                   </p>
-                  <p>
-                    <strong>Judge:</strong> {assignment.judge.name} ({assignment.judge.email})
-                  </p>
-                  <p>
-                    <strong>Judge Type:</strong> {assignment.judge.judge_type || 'Not set'}
-                  </p>
-                  <p>
-                    <strong>Assignment Type:</strong> {assignment.assignment_type}
-                  </p>
-                  <p>
-                    <strong>Status:</strong> {assignment.is_confirmed ? 'Confirmed' : 'Pending'}
-                  </p>
+                  <p className="text-sm font-medium text-gray-700 mt-3 mb-1">Assigned judges ({group.assignments.length}):</p>
+                  <ul className="list-disc list-inside space-y-1 text-sm text-gray-600">
+                    {group.assignments.map((a) => (
+                      <li key={a.id}>
+                        {a.judge?.name ?? 'Unknown'} ({a.judge?.email}) — {a.judge?.judge_type ?? '—'} {a.is_confirmed ? '· Confirmed' : ''}
+                      </li>
+                    ))}
+                  </ul>
                 </IonCardContent>
               </IonCard>
             ))}
@@ -179,7 +253,15 @@ export const OrganizerAssignments: React.FC = () => {
         ) : (
           <IonCard>
             <IonCardContent>
-              <p className="text-center text-gray-500">No assignments found. Generate assignments to get started.</p>
+              <p className="text-center text-gray-500">
+                {displayAssignments.length === 0
+                  ? 'No assignments found. Generate assignments to get started.'
+                  : statusFilter === 'complete'
+                    ? 'No posters with complete assignments (3 external + 2 student).'
+                    : statusFilter === 'incomplete'
+                      ? 'No incomplete posters.'
+                      : 'No assignments to show.'}
+              </p>
             </IonCardContent>
           </IonCard>
         )}

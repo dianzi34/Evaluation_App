@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File,
 from sqlalchemy.orm import Session, joinedload
 from typing import List
 import csv
+import logging
 from io import StringIO
 from app.core.database import get_db
 from app.core.security import get_password_hash
@@ -22,6 +23,16 @@ from app.schemas.assignment import (
     AssignmentStatsResponse,
 )
 from app.schemas.organizer import ProgressItem, LeaderboardItem, JudgeUpdate, EvaluationWindowResponse, EvaluationWindowUpdate
+from pydantic import BaseModel as PydanticBaseModel
+
+
+class JudgesUploadResponse(PydanticBaseModel):
+    imported: int
+    errors: List[dict]
+    judges: List[UserSchema]
+
+    class Config:
+        from_attributes = True
 
 router = APIRouter()
 
@@ -182,12 +193,49 @@ def delete_poster(
     return None
 
 
-@router.get("/judges", response_model=List[UserSchema])
+@router.get("/judges")
 def get_judges(
-    current_user: User = Depends(get_current_organizer), db: Session = Depends(get_db)
+    current_user: User = Depends(get_current_organizer),
+    db: Session = Depends(get_db),
+    search: str | None = Query(None),
+    judge_type: str | None = Query(None, alias="judge_type"),
 ):
-    judges = db.query(User).filter(User.role == UserRole.JUDGE).all()
-    return judges
+    """Return list of judges as plain dicts to avoid Pydantic serialization 500."""
+    try:
+        query = db.query(User).filter(User.role == UserRole.JUDGE)
+        if search and isinstance(search, str) and search.strip():
+            term = f"%{search.strip()}%"
+            query = query.filter(
+                (User.name.ilike(term)) | (User.email.ilike(term))
+            )
+        type_val = (judge_type or "").strip().lower() if isinstance(judge_type, str) else ""
+        if type_val and type_val not in ("", "all", "all types"):
+            if type_val in (JudgeType.EXTERNAL.value, JudgeType.STUDENT.value):
+                query = query.filter(User.judge_type == JudgeType(type_val))
+        judges_orm = query.order_by(User.id).all()
+        out = []
+        for j in judges_orm:
+            try:
+                role_val = j.role.value if hasattr(j.role, "value") else str(j.role)
+                jtype_val = j.judge_type.value if j.judge_type and hasattr(j.judge_type, "value") else (str(j.judge_type) if j.judge_type else None)
+                created = j.created_at.isoformat() if j.created_at else None
+                out.append({
+                    "id": j.id,
+                    "email": j.email,
+                    "name": j.name,
+                    "role": role_val,
+                    "judge_type": jtype_val,
+                    "is_active": bool(j.is_active) if j.is_active is not None else True,
+                    "created_at": created,
+                })
+            except Exception as e:
+                logging.getLogger(__name__).warning("Skip judge id=%s: %s", getattr(j, "id", "?"), e)
+        return out
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to load judges: {str(e)}",
+        )
 
 
 @router.post("/judges", response_model=UserSchema)
@@ -215,7 +263,7 @@ def create_judge(
     return db_judge
 
 
-@router.post("/judges/upload")
+@router.post("/judges/upload", response_model=JudgesUploadResponse)
 async def upload_judges_csv(
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_organizer),
@@ -232,23 +280,37 @@ async def upload_judges_csv(
         )
 
     reader = csv.DictReader(StringIO(text))
+    raw_fields = list(reader.fieldnames or [])
+    norm = lambda s: (s or "").strip().lstrip("\ufeff")
+    normalized_fields = [norm(f) for f in raw_fields]
     required_fields = {"email", "name", "judge_type"}
-    if not required_fields.issubset(set(reader.fieldnames or [])):
+    if not required_fields.issubset(set(normalized_fields)):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"CSV must contain columns: {', '.join(sorted(required_fields))}",
         )
+    key_map = {norm(k): k for k in raw_fields}
 
     imported = 0
     errors: list[dict] = []
 
-    existing_emails = {email for (email,) in db.query(User.email).all()}
+    try:
+        # All users (email is unique globally; organizers and judges share the same table)
+        existing_emails = {
+            (email, role) for (email, role) in db.query(User.email, User.role).all()
+        }
+        existing_emails_set = {e for e, _ in existing_emails}
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Database error when loading users: {str(e)}",
+        )
     file_emails: set[str] = set()
 
     for row_index, row in enumerate(reader, start=2):
-        email = (row.get("email") or "").strip()
-        name = (row.get("name") or "").strip()
-        judge_type_str = (row.get("judge_type") or "").strip().lower()
+        email = (row.get(key_map["email"]) or "").strip()
+        name = (row.get(key_map["name"]) or "").strip()
+        judge_type_str = (row.get(key_map["judge_type"]) or "").strip().lower()
 
         if not email or not name or not judge_type_str:
             errors.append(
@@ -266,9 +328,15 @@ async def upload_judges_csv(
             continue
         file_emails.add(email)
 
-        if email in existing_emails:
+        if email in existing_emails_set:
+            role_hint = next(
+                (r.value for (e, r) in existing_emails if e == email), "other account"
+            )
             errors.append(
-                {"row": row_index, "message": f"Email already exists: {email}"}
+                {
+                    "row": row_index,
+                    "message": f"Email already exists: {email} (used by {role_hint})",
+                }
             )
             continue
 
@@ -296,12 +364,32 @@ async def upload_judges_csv(
             hashed_password=hashed_password,
         )
         db.add(db_judge)
-        existing_emails.add(email)
+        existing_emails_set.add(email)
         imported += 1
 
-    db.commit()
+    try:
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Failed to save judges (e.g. duplicate email): {str(e)}",
+        )
 
-    return {"imported": imported, "errors": errors}
+    # Return current full judge list so frontend can update without refetch (skip any that fail to serialize)
+    judges_orm = (
+        db.query(User)
+        .filter(User.role == UserRole.JUDGE)
+        .order_by(User.id)
+        .all()
+    )
+    judges = []
+    for j in judges_orm:
+        try:
+            judges.append(UserSchema.model_validate(j))
+        except Exception as e:
+            logging.getLogger(__name__).warning("Upload response: skip judge id=%s: %s", getattr(j, "id", "?"), e)
+    return {"imported": imported, "errors": errors, "judges": judges}
 
 
 

@@ -1,6 +1,8 @@
 email,name,judge_type
-external_judge_1@showcase.local,John Doe,external
-external_judge_2@showcase.local,Jane Smith,external
-external_judge_3@showcase.local,Mike Johnson,external
-student_judge_1@showcase.local,Emily Davis,student
-student_judge_2@showcase.local,Chris Wilson,student
+judge_n1@university.edu,Alice,external
+judge_n2@university.edu,Bob,external
+judge_n3@university.edu,Carol,student
+judge_n4@university.edu,Dan,student
+judge_n5@university.edu,Eve,external
+judge_n6@showcase.test,Fay,student
+judge_n7@showcase.test,George,external

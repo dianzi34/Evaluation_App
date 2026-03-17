@@ -21,7 +21,7 @@ import {
   useIonToast,
 } from '@ionic/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { add, create, search, trash, cloudUpload } from 'ionicons/icons';
+import { add, create, search, trash, cloudUpload, refreshOutline } from 'ionicons/icons';
 import { useState } from 'react';
 import { organizerApi, Judge } from '../../api/organizer';
 
@@ -48,17 +48,29 @@ export const OrganizerJudges: React.FC = () => {
   const [present] = useIonToast();
   const queryClient = useQueryClient();
 
-  // Fetch judges with search and filter
-  const { data: judges, isLoading } = useQuery({
-    queryKey: ['judges', searchTerm, judgeTypeFilter],
-    queryFn: () => organizerApi.getJudges(searchTerm || undefined, judgeTypeFilter || undefined),
-  });
+  // Normalize filter to string so cache key is stable ('' not undefined)
+  const searchKey = searchTerm ?? '';
+  const typeKey = judgeTypeFilter ?? '';
 
-  // Create judge mutation
+  // Fetch judges with search and filter
+  const {
+    data: judgesData,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: ['judges', searchKey, typeKey],
+    queryFn: () => organizerApi.getJudges(searchKey || undefined, typeKey || undefined),
+  });
+  const judges = judgesData ?? [];
+
+  // Create judge mutation — same as poster: invalidate + refetch
   const createMutation = useMutation({
     mutationFn: organizerApi.createJudge,
-    onSuccess: () => {
+    onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ['judges'] });
+      await queryClient.refetchQueries({ queryKey: ['judges'] });
       setShowAddModal(false);
       setFormData({ email: '', name: '', password: '', judge_type: 'external' });
       present({ message: 'Judge created successfully', duration: 2000, color: 'success' });
@@ -68,11 +80,12 @@ export const OrganizerJudges: React.FC = () => {
     },
   });
 
-  // Update judge mutation
+  // Update judge mutation — same as poster: invalidate + refetch
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: any }) => organizerApi.updateJudge(id, data),
-    onSuccess: () => {
+    onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ['judges'] });
+      await queryClient.refetchQueries({ queryKey: ['judges'] });
       setShowEditModal(false);
       setSelectedJudge(null);
       setEditFormData({ name: '', password: '', judge_type: null, is_active: true });
@@ -83,11 +96,12 @@ export const OrganizerJudges: React.FC = () => {
     },
   });
 
-  // Delete judge mutation
+  // Delete judge mutation — same as poster: invalidate + refetch
   const deleteMutation = useMutation({
     mutationFn: organizerApi.deleteJudge,
-    onSuccess: () => {
+    onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ['judges'] });
+      await queryClient.refetchQueries({ queryKey: ['judges'] });
       present({ message: 'Judge deleted successfully', duration: 2000, color: 'success' });
     },
     onError: (error: any) => {
@@ -95,21 +109,35 @@ export const OrganizerJudges: React.FC = () => {
     },
   });
 
-  // CSV upload mutation
+  // CSV upload mutation — same as poster: invalidate + refetch so list updates from GET /judges
   const uploadMutation = useMutation({
     mutationFn: organizerApi.uploadJudgesCSV,
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       queryClient.invalidateQueries({ queryKey: ['judges'] });
+      await queryClient.refetchQueries({ queryKey: ['judges'] });
       setShowUploadModal(false);
       setCsvFile(null);
-      const message = `Successfully imported ${data.imported} judge(s)${data.errors.length > 0 ? `. ${data.errors.length} error(s).` : ''}`;
-      present({ message, duration: 3000, color: data.errors.length > 0 ? 'warning' : 'success' });
-      if (data.errors.length > 0) {
+      const errCount = Array.isArray(data.errors) ? data.errors.length : 0;
+      let message = `Successfully imported ${data.imported} judge(s)`;
+      if (errCount > 0) {
+        const first = data.errors![0];
+        const rowMsg = first?.row != null ? `Row ${first.row}: ` : '';
+        const msg = (first?.message ?? '') || 'Error';
+        message += `. ${errCount} row(s) had errors. First: ${rowMsg}${msg}`;
+        if (errCount > 1) message += ` (+${errCount - 1} more)`;
+      }
+      present({ message, duration: 5000, color: errCount > 0 ? 'warning' : 'success' });
+      if (errCount > 0) {
         console.error('Import errors:', data.errors);
       }
     },
     onError: (error: any) => {
-      present({ message: error.response?.data?.detail || 'Failed to upload CSV', duration: 3000, color: 'danger' });
+      const d = error.response?.data?.detail;
+      let message = 'Failed to upload CSV';
+      if (typeof d === 'string') message = d;
+      else if (Array.isArray(d) && d.length) message = d[0]?.msg ?? d[0]?.message ?? String(d[0]);
+      else if (error.message) message = error.message;
+      present({ message, duration: 3000, color: 'danger' });
     },
   });
 
@@ -197,7 +225,7 @@ export const OrganizerJudges: React.FC = () => {
         </div>
 
         {/* Action Buttons */}
-        <div className="flex gap-2 mb-4">
+        <div className="flex flex-wrap gap-2 mb-4">
           <IonButton expand="block" onClick={handleAdd}>
             <IonIcon icon={add} slot="start" />
             Add New Judge
@@ -206,9 +234,18 @@ export const OrganizerJudges: React.FC = () => {
             <IonIcon icon={cloudUpload} slot="start" />
             Upload CSV
           </IonButton>
+          <IonButton expand="block" fill="outline" onClick={() => refetch()} disabled={isLoading}>
+            <IonIcon icon={refreshOutline} slot="start" />
+            Refresh List
+          </IonButton>
         </div>
 
-        {/* Judge List */}
+        {/* Total count */}
+        <p className="text-gray-600 mb-2">
+          Total: {isLoading ? '—' : judges.length} judge{judges.length === 1 ? '' : 's'}
+        </p>
+
+        {/* Judge List - same pattern as OrganizerPosters */}
         {isLoading ? (
           <p>Loading judges...</p>
         ) : judges && judges.length > 0 ? (
@@ -245,7 +282,17 @@ export const OrganizerJudges: React.FC = () => {
         ) : (
           <IonCard>
             <IonCardContent>
+              {isError && (
+                <p className="text-center text-red-600 mb-2">
+                  {error instanceof Error ? error.message : 'Failed to load'}
+                </p>
+              )}
               <p className="text-center text-gray-500">No judges found</p>
+              {isError && (
+                <IonButton expand="block" onClick={() => refetch()} className="mt-2">
+                  Retry
+                </IonButton>
+              )}
             </IonCardContent>
           </IonCard>
         )}
