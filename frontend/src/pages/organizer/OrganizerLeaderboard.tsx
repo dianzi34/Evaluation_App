@@ -18,6 +18,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { organizerApi, LeaderboardEntry } from '../../api/organizer';
+import { BackButton } from '../../components/navigation/BackButton';
 
 const CATEGORIES = [
   'AI',
@@ -50,6 +51,7 @@ export const OrganizerLeaderboard: React.FC = () => {
     <IonPage>
       <IonHeader>
         <IonToolbar>
+          <BackButton to="/organizer/dashboard" />
           <IonTitle>Leaderboard</IonTitle>
         </IonToolbar>
       </IonHeader>

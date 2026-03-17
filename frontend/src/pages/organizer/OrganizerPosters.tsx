@@ -23,6 +23,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { add, create, search, trash, cloudUpload } from 'ionicons/icons';
 import { useState } from 'react';
 import { organizerApi, Poster } from '../../api/organizer';
+import { BackButton } from '../../components/navigation/BackButton';
 
 const CATEGORIES = [
   'AI',
@@ -154,6 +155,7 @@ export const OrganizerPosters: React.FC = () => {
     <IonPage>
       <IonHeader>
         <IonToolbar>
+          <BackButton to="/organizer/dashboard" />
           <IonTitle>Manage Posters</IonTitle>
         </IonToolbar>
       </IonHeader>

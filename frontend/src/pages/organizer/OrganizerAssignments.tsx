@@ -20,6 +20,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { organizerApi, Assignment } from '../../api/organizer';
+import { BackButton } from '../../components/navigation/BackButton';
 
 const REQUIRED_EXTERNAL = 3;
 const REQUIRED_STUDENT = 2;
@@ -158,6 +159,7 @@ export const OrganizerAssignments: React.FC = () => {
     <IonPage>
       <IonHeader>
         <IonToolbar>
+          <BackButton to="/organizer/dashboard" />
           <IonTitle>Manage Assignments</IonTitle>
         </IonToolbar>
       </IonHeader>

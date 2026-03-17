@@ -24,6 +24,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { add, create, search, trash, cloudUpload, refreshOutline } from 'ionicons/icons';
 import { useState } from 'react';
 import { organizerApi, Judge } from '../../api/organizer';
+import { BackButton } from '../../components/navigation/BackButton';
 
 export const OrganizerJudges: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -199,6 +200,7 @@ export const OrganizerJudges: React.FC = () => {
     <IonPage>
       <IonHeader>
         <IonToolbar>
+          <BackButton to="/organizer/dashboard" />
           <IonTitle>Manage Judges</IonTitle>
         </IonToolbar>
       </IonHeader>

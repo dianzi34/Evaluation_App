@@ -14,7 +14,9 @@ export interface LoginResponse {
 
 export const authApi = {
   login: async (credentials: LoginRequest): Promise<LoginResponse> => {
+    console.log('[authApi] POST /auth/login →', { email: credentials.email });
     const response = await apiClient.post<LoginResponse>('/auth/login', credentials);
+    console.log('[authApi] Response status →', response.status, response.data);
     return response.data;
   },
 };
