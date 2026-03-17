@@ -8,6 +8,7 @@ export interface Judge {
   role: string;
   judge_type: 'external' | 'student' | null;
   is_active: boolean;
+  is_available_for_event?: boolean;
   created_at: string;
 }
 
@@ -190,6 +191,22 @@ export const organizerApi = {
 
   deleteAssignment: async (assignmentId: number): Promise<void> => {
     await apiClient.delete(`/organizer/assignments/${assignmentId}`);
+  },
+
+  // Settings: scoring window
+  getEvaluationWindow: async (): Promise<{ evaluation_open: boolean }> => {
+    const response = await apiClient.get<{ evaluation_open: boolean }>(
+      '/organizer/settings/evaluation-window'
+    );
+    return response.data;
+  },
+
+  updateEvaluationWindow: async (evaluation_open: boolean): Promise<{ evaluation_open: boolean }> => {
+    const response = await apiClient.patch<{ evaluation_open: boolean }>(
+      '/organizer/settings/evaluation-window',
+      { evaluation_open }
+    );
+    return response.data;
   },
 
   // Progress

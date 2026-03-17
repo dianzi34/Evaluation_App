@@ -66,7 +66,7 @@ export const OrganizerAssignments: React.FC = () => {
   const queryClient = useQueryClient();
 
   // Fetch assignments
-  const { data: assignments, isLoading: assignmentsLoading } = useQuery({
+  const { data: assignments, isLoading: assignmentsLoading, refetch: refetchAssignments } = useQuery({
     queryKey: ['assignments'],
     queryFn: organizerApi.getAssignments,
   });
@@ -77,12 +77,35 @@ export const OrganizerAssignments: React.FC = () => {
     queryFn: organizerApi.getAssignmentStats,
   });
 
-  // Generate assignments mutation (backend returns { generated, message }; we refetch list)
+  // Scoring window (evaluation_open)
+  const { data: evalWindow } = useQuery({
+    queryKey: ['evaluation-window'],
+    queryFn: organizerApi.getEvaluationWindow,
+  });
+  const updateEvalWindowMutation = useMutation({
+    mutationFn: (evaluation_open: boolean) => organizerApi.updateEvaluationWindow(evaluation_open),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['evaluation-window'], data);
+      present({
+        message: data.evaluation_open ? 'Scoring window opened.' : 'Scoring window closed.',
+        duration: 2000,
+        color: 'success',
+      });
+    },
+    onError: (error: any) => {
+      present({
+        message: error.response?.data?.detail || 'Failed to update',
+        duration: 3000,
+        color: 'danger',
+      });
+    },
+  });
+
+  // Generate assignments mutation (backend returns { generated, message }; we refetch list for preview)
   const generateMutation = useMutation({
     mutationFn: organizerApi.generateAssignments,
     onSuccess: async (data) => {
-      await queryClient.invalidateQueries({ queryKey: ['assignments'] });
-      await queryClient.refetchQueries({ queryKey: ['assignments'] });
+      await refetchAssignments();
       setShowPreview(true);
       present({ message: data.message || `Generated ${data.generated} assignments`, duration: 2000, color: 'success' });
     },
@@ -139,6 +162,26 @@ export const OrganizerAssignments: React.FC = () => {
         </IonToolbar>
       </IonHeader>
       <IonContent className="ion-padding">
+        {/* Scoring window */}
+        {evalWindow && (
+          <IonCard className="ion-margin-bottom">
+            <IonCardHeader>
+              <IonCardTitle>Scoring Window</IonCardTitle>
+            </IonCardHeader>
+            <IonCardContent>
+              <p>
+                Status: {evalWindow.evaluation_open ? 'Open (judges can submit/save)' : 'Closed (no submissions)'}
+              </p>
+              <IonButton
+                color={evalWindow.evaluation_open ? 'warning' : 'success'}
+                onClick={() => updateEvalWindowMutation.mutate(!evalWindow.evaluation_open)}
+                disabled={updateEvalWindowMutation.isPending}
+              >
+                {evalWindow.evaluation_open ? 'Close scoring window' : 'Open scoring window'}
+              </IonButton>
+            </IonCardContent>
+          </IonCard>
+        )}
         {/* Stats Card */}
         {stats && (
           <IonCard>
@@ -157,6 +200,12 @@ export const OrganizerAssignments: React.FC = () => {
               </p>
               <p>
                 <strong>Target per Poster:</strong> {REQUIRED_EXTERNAL} external, {REQUIRED_STUDENT} student
+              </p>
+              <p>
+                <strong>Avg Judges per Poster:</strong> {stats.avg_judges_per_poster}
+              </p>
+              <p>
+                <strong>Avg Posters per Judge:</strong> {stats.avg_posters_per_judge}
               </p>
             </IonCardContent>
           </IonCard>

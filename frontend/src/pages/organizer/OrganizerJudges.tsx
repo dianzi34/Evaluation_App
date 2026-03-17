@@ -43,6 +43,7 @@ export const OrganizerJudges: React.FC = () => {
     password: '',
     judge_type: 'external' as 'external' | 'student' | null,
     is_active: true,
+    is_available_for_event: false,
   });
   const [csvFile, setCsvFile] = useState<File | null>(null);
   const [present] = useIonToast();
@@ -88,7 +89,7 @@ export const OrganizerJudges: React.FC = () => {
       await queryClient.refetchQueries({ queryKey: ['judges'] });
       setShowEditModal(false);
       setSelectedJudge(null);
-      setEditFormData({ name: '', password: '', judge_type: null, is_active: true });
+      setEditFormData({ name: '', password: '', judge_type: null, is_active: true, is_available_for_event: false });
       present({ message: 'Judge updated successfully', duration: 2000, color: 'success' });
     },
     onError: (error: any) => {
@@ -153,6 +154,7 @@ export const OrganizerJudges: React.FC = () => {
       password: '', // Don't pre-fill password
       judge_type: judge.judge_type || null,
       is_active: judge.is_active,
+      is_available_for_event: judge.is_available_for_event ?? false,
     });
     setShowEditModal(true);
   };
@@ -172,6 +174,7 @@ export const OrganizerJudges: React.FC = () => {
       if (editFormData.password) updateData.password = editFormData.password;
       if (editFormData.judge_type !== null) updateData.judge_type = editFormData.judge_type;
       updateData.is_active = editFormData.is_active;
+      updateData.is_available_for_event = editFormData.is_available_for_event;
       updateMutation.mutate({ id: selectedJudge.id, data: updateData });
     } else {
       createMutation.mutate({
@@ -264,6 +267,9 @@ export const OrganizerJudges: React.FC = () => {
                   </p>
                   <p>
                     <strong>Status:</strong> {judge.is_active ? 'Active' : 'Inactive'}
+                  </p>
+                  <p>
+                    <strong>Check-in:</strong> {judge.is_available_for_event ? 'Checked in' : 'Not checked in'}
                   </p>
                   <div className="flex gap-2 mt-4">
                     <IonButton size="small" onClick={() => handleEdit(judge)}>
@@ -397,6 +403,13 @@ export const OrganizerJudges: React.FC = () => {
                 <IonCheckbox
                   checked={editFormData.is_active}
                   onIonChange={(e) => setEditFormData({ ...editFormData, is_active: e.detail.checked })}
+                />
+              </IonItem>
+              <IonItem>
+                <IonLabel>Checked in for event</IonLabel>
+                <IonCheckbox
+                  checked={editFormData.is_available_for_event}
+                  onIonChange={(e) => setEditFormData({ ...editFormData, is_available_for_event: e.detail.checked })}
                 />
               </IonItem>
               <IonButton expand="block" type="submit" disabled={updateMutation.isPending} className="mt-4">
