@@ -23,11 +23,13 @@ export const LoginPage: React.FC = () => {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError('');
 
     try {
-      const response = await authApi.login({ email, password });
+      const trimmedEmail = email.trim();
+      const response = await authApi.login({ email: trimmedEmail, password });
       login(response.access_token, response.user_id, response.role);
 
       if (response.role === 'judge') {
@@ -53,7 +55,8 @@ export const LoginPage: React.FC = () => {
               <IonInput
                 type="email"
                 value={email}
-                onIonInput={(e) => setEmail(e.detail.value!)}
+                onIonChange={(e) => setEmail((e.detail.value ?? '').toString())}
+                disabled={loading}
                 required
               />
             </IonItem>
@@ -62,7 +65,8 @@ export const LoginPage: React.FC = () => {
               <IonInput
                 type="password"
                 value={password}
-                onIonInput={(e) => setPassword(e.detail.value!)}
+                onIonChange={(e) => setPassword((e.detail.value ?? '').toString())}
+                disabled={loading}
                 required
               />
             </IonItem>
