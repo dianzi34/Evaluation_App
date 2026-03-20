@@ -43,7 +43,7 @@
 | Judge | `POST /api/judge/evaluations/{poster_id}/draft` | 保存草稿（受评分窗口约束） |
 | Judge | `POST /api/judge/evaluations/{poster_id}/submit` | 提交/重交（受评分窗口约束） |
 | Judge | `GET /api/judge/me` | 评委信息与签到状态 |
-| Judge | `POST /api/judge/checkin` | 评委签到 |
+| Judge | `POST /api/judge/checkin` | 已登录评委的老流程签到（保留）；**新流程签到见 `POST /api/checkin`（公开端点，无需 Bearer）** |
 | Judge | `GET /api/judge/tasks/summary` | 未完成任务统计与列表 |
 | Organizer | `GET/POST /api/organizer/posters` | 海报列表（含 search、category）+ 新建 |
 | Organizer | `PATCH/DELETE /api/organizer/posters/{id}` | 编辑/删除海报 |
@@ -61,10 +61,19 @@
 | Organizer | `GET /api/organizer/export/evaluations` | 导出评价 CSV |
 | Organizer | `GET /api/organizer/export/leaderboard` | 导出排行榜 CSV |
 
+### 2.1.1 新增待实现的 API（现场签到新流程，Week 9）
+
+| 模块 | 端点 | 说明 |
+|------|------|------|
+| Auth（公开） | `POST /api/checkin` | 现场扫码签到；按 `judge_type` 从对应账号池分配账号，返回登录二维码 URL |
+| Auth（公开） | `GET /api/auth/qr-login` | 二维码扫码自动登录；校验 JWT 中 `token_version` 防重放 |
+| Organizer | `POST /api/organizer/judges/{id}/activate` | 激活 backup 评委；按原有 `judge_type` 生成新二维码，进入对应类型手动分配池 |
+
 ### 2.2 数据库与模型
 
-- **表**：`users`（含 `judge_type`、`is_available_for_event`）、`posters`、`evaluations`、`assignments`、`assignment_history`、`poster_scores`、`event_settings`（单行 `evaluation_open`）。
-- **业务规则**：自动分配仅从已签到评委中选；评分窗口关闭后 draft/submit 返回 403；允许 resubmit 直至窗口关闭；排行榜与进度只计已提交评价。
+- **表**：`users`（含 `judge_type`、`judge_role`、`account_status`、`token_version`、`checkin_phone`、`is_available_for_event`）、`posters`、`evaluations`、`assignments`、`assignment_history`、`poster_scores`、`event_settings`（单行 `evaluation_open`）。
+- **业务规则**：自动分配仅从 `judge_role='regular'` 且 `account_status='assigned'` 的评委中按 `judge_type` 分池选取（external 池取 3 人，student 池取 2 人）；评分窗口关闭后 draft/submit 返回 403；允许 resubmit 直至窗口关闭；排行榜与进度只计已提交评价。
+- **待迁移**：`judge_role`、`account_status`、`token_version`、`checkin_phone` 四个字段尚未写入 DB migration，需补充 Alembic 迁移脚本。
 
 ### 2.3 与文档的差异/可选项
 
@@ -109,27 +118,57 @@
 | 规范项 | 状态 |
 |--------|------|
 | 每海报 5 评委（3 外+2 学） | ✅ 自动分配逻辑满足 |
-| 仅已签到评委参与自动分配 | ✅ `is_available_for_event == True` |
-| 迟到评委由管理员手动分配 | ✅ 支持 `POST /assignments` |
+| 仅已签到评委参与自动分配 | ✅ `judge_role='regular'` 且 `account_status='assigned'`（兼含 `is_available_for_event=True`），按 judge_type 分两个独立池 |
+| 迟到/缺席评委由管理员手动分配或激活 backup | ✅ 支持 `POST /assignments` 手动补位；新增 `POST /judges/{id}/activate` 激活 backup |
 | 排行榜 60% external + 40% student | ✅ 后端公式与 poster_scores 一致 |
 | 只统计已提交评价（draft 不计） | ✅ progress、leaderboard、export 均按 submitted_at |
 | Resubmit 至评分窗口关闭 | ✅ submit 允许覆盖并刷新 submitted_at |
 | 评分窗口关闭后禁止 draft/submit | ✅ event_settings + 403 + 前端提示 |
 | 评委未完成任务提醒 | ✅ GET /judge/tasks/summary + 工作台卡片 |
-| Organizer 可见评委签到状态 | ✅ GET judges 含 is_available_for_event，列表展示 |
+| Organizer 可见评委签到与账号分配状态 | ✅ GET judges 含 `is_available_for_event`、`account_status`、`judge_type`，支持按类型筛选分别查看 external/student 到场进度 |
 | Progress 每 5 秒刷新 | ✅ refetchInterval: 5000 |
 | Week 3 增删改与搜索筛选 | ✅ 前后端均已实现 |
 | Week 10 导出 | ✅ 导出评价与排行榜 CSV |
 
 ---
 
-## 五、建议的后续步骤（可选）
+## 五、建议的后续步骤
 
-1. **联调与回归**：用测试账号完整走通：登录 → 评委签到 → 分配生成/确认 → 评委评分/重交 → 关闭评分窗口 → 进度/排行榜/导出。
-2. **文档**：在 `API_AND_DB_SPEC.md` 中补充 Judge me、tasks/summary、evaluation-window、以及（若未写）export 的请求/响应示例。
-3. **测试数据**：确认 `create_test_data.py` 或种子数据中评委的 `judge_type`、海报的 `category` 与前端筛选枚举一致（含 Research/Capstone 等若已加入）。
-4. **PWA / 部署**：按时间线做 PWA 配置与 Vercel/Railway 部署，无需新增 API。
+### 5.1 现场签到新流程（待实现，Week 9 前完成）
+
+1. **DB 迁移**：为 `users` 表补充 Alembic 迁移脚本，新增 `judge_role`、`account_status`、`token_version`、`checkin_phone` 四个字段；同时在 `app/models/user.py` 和 `app/schemas/user.py` 中补全对应字段与枚举。
+
+2. **账号池初始化**：在 `backend/scripts/create_test_data.py`（或新建 `seed_account_pool.py`）中预生成 60 个账号：
+   - `externalJudge01~35@showcase.local`（`judge_type='external'`，35 个）
+   - `studentJudge01~25@showcase.local`（`judge_type='student'`，25 个）
+   - 初始状态：`account_status='available'`、`judge_role='regular'`、`is_available_for_event=False`
+
+3. **实现 3 个新端点**（见 `API_AND_DB_SPEC.md` 2.1 节）：
+   - `POST /api/checkin`（无需 Bearer）：按 `judge_type` 从对应池取账号，更新状态，返回登录二维码 URL
+   - `GET /api/auth/qr-login`（无需 Bearer）：校验 JWT 中 `token_version`，通过后返回标准 access_token
+   - `POST /api/organizer/judges/{id}/activate`：激活 backup 评委，`token_version += 1`，返回新二维码 URL
+
+4. **前端新增页面**：
+   - 签到页（`/checkin`，公开路由）：支持双入口二维码或 judge_type 下拉，提交后展示登录二维码
+   - QR 登录处理页（`/qr-login`，公开路由）：读取 URL token 参数，调用 `GET /api/auth/qr-login`，成功后存入 Zustand 并跳转打分页
+   - Organizer 评委管理页补充：激活 backup 按钮 + 展示 `account_status` 和 `checkin_phone`
+
+### 5.2 现有功能联调与回归
+
+5. **完整流程回归**（新流程）：签到台扫码 → 填姓名+手机号+类型 → 获得登录二维码 → 扫码登录 → 打分 → 提交。
+
+6. **完整流程回归**（老流程）：`organizer@university.edu` 登录 → 导入评委/海报 → 自动分配（验证 external 池取 3 人、student 池取 2 人）→ 确认 → 评委邮箱密码登录评分 → 进度/排行榜/导出。
+
+7. **测试数据对齐**：确认种子数据中评委的 `judge_type`、新字段默认值、海报的 `category` 与前端筛选枚举一致。
+
+### 5.3 PWA 离线支持（Week 7）
+
+8. **PWA 配置**：前端加入 Service Worker，配置 Vite PWA 插件；断网时将草稿数据缓存至 IndexedDB，网络恢复后自动调用 `POST .../draft` 或 `POST .../submit` 同步；若评分窗口已关闭则提示用户同步失败原因。
+
+### 5.4 部署
+
+9. **Vercel / Railway**：前端设 `VITE_API_BASE_URL`；后端设 `DATABASE_URL`、`SECRET_KEY`；运行 `alembic upgrade head` 确保新字段已迁移后再上线新签到流程。
 
 ---
 
-**总结**：后端核心 API、评分窗口、签到、任务摘要、导出均已实现且与文档一致；前端各页与接口已对接，本次修复了 organizer 的 `get_password_hash`、分配页统计与预览逻辑、以及评委端 403 提示。当前代码库可支撑完整的评委流程与 Organizer 管理/监控/导出流程。
+**当前状态总结**：老流程（邮箱密码登录、自动分配、评分、进度、排行榜、导出）已全部实现并联调；新增功能（现场扫码签到、账号池、backup 激活、PWA 离线）已完成文档设计，待编码实现。

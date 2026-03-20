@@ -51,3 +51,55 @@ def login(credentials: LoginRequest, db: Session = Depends(get_db)):
         "role": user.role.value,
     }
 
+
+from fastapi import Query
+from app.core.security import decode_access_token
+
+
+@router.get("/qr-login")
+def qr_login(token: str = Query(...), db: Session = Depends(get_db)):
+    """扫码自动登录：验证 QR token 的 token_version，通过后颁发标准 access_token（不含 token_version claim）。"""
+    payload = decode_access_token(token)
+    if payload is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+        )
+
+    try:
+        user_id = int(payload["sub"])
+    except (KeyError, TypeError, ValueError):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid QR token",
+        )
+
+    token_version_claim = payload.get("token_version")
+    if token_version_claim is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid QR token",
+        )
+
+    user = db.query(User).filter(User.id == user_id).first()
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found",
+        )
+
+    if user.token_version != token_version_claim:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="QR token has been invalidated",
+        )
+
+    access_token = create_access_token(
+        data={"sub": str(user.id), "role": user.role.value}
+    )
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user_id": user.id,
+        "role": user.role.value,
+    }

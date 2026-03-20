@@ -1,6 +1,6 @@
 from pydantic import BaseModel, field_validator
 from datetime import datetime
-from app.models.user import UserRole, JudgeType
+from app.models.user import UserRole, JudgeType, JudgeRole, AccountStatus
 
 
 def _is_email_like(v: str) -> bool:
@@ -16,6 +16,8 @@ class UserBase(BaseModel):
     name: str
     role: UserRole
     judge_type: JudgeType | None = None
+    judge_role: str | None = None
+    account_status: str | None = None
 
     @field_validator("email", mode="before")
     @classmethod
@@ -35,6 +37,8 @@ class User(UserBase):
     id: int
     is_active: bool = True
     is_available_for_event: bool = False
+    token_version: int = 0
+    checkin_phone: str | None = None
     created_at: datetime | None = None
 
     class Config:

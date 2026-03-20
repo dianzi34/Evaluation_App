@@ -40,11 +40,15 @@
 ---
 
 ### 2. POST `/api/organizer/assignments/generate` ⭐核心
-**功能**：自动分配评委给海报  
-**状态**：占位（已有路由，需填充逻辑）  
+**功能**：自动分配评委给海报
+**状态**：占位（已有路由，需填充逻辑）
 **实现要点**：
 - **约束 1**：每张海报 **5 个评委**（**3 external + 2 student**，固定比例）
-- **约束 2**：每个评委工作量尽量均衡（贪心：从当前已分配最少的评委里选）
+- **约束 2**：维护**两个独立分配池**，各自均衡，互不干扰：
+  - **External 池**：`judge_role='regular'` 且 `account_status='assigned'` 且 `judge_type='external'`，每张海报从此池取 **3 人**
+  - **Student 池**：`judge_role='regular'` 且 `account_status='assigned'` 且 `judge_type='student'`，每张海报从此池取 **2 人**
+  - 两个池各自贪心均衡（从当前已分配海报数最少的评委里选）
+- **约束 3**：backup 评委（`judge_role='backup'`）不进入自动分配池，只能手动补位
 - 写入 `assignments` 表，`assignment_type = 'auto'`
 - 若已有分配，可选择「清空重新生成」或「报错提示」
 
@@ -59,8 +63,8 @@
 **返回示例**：
 ```json
 {
-  "generated": 30,
-  "message": "Successfully assigned 5 judges (3 external, 2 student) to each of 6 posters"
+  "generated": 150,
+  "message": "Successfully assigned 5 judges (3 external, 2 student) to each of 30 posters"
 }
 ```
 
@@ -255,15 +259,16 @@ student_judge_1@showcase.local,Jane Smith,student
 ---
 
 ### 2. GET `/api/organizer/leaderboard`
-**功能**：获取排行榜（动态、按总分排名）  
-**状态**：占位（已有路由，需填充逻辑）  
+**功能**：获取排行榜（动态、按总分排名）
+**状态**：占位（已有路由，需填充逻辑）
 **实现要点**：
-- **只统计已 submit 的 evaluation**，draft 不计入
-- **评分公式**（与上届一致）：
-  - 单评委加权分 = criteria1×30% + criteria2×40% + criteria3×30%（对应 Significance / Execution / Presentation）
-  - external 平均 = 该 poster 所有 external 评委的加权分平均；student 平均同理
-  - **总分 = external 平均×60% + student 平均×40%**
-- 未满额（3 外+2 学）时：按已提交的该类评委平均算，并标注 **`status: "in_progress"`**；满额则为 **`status: "completed"`**
+- **只统计已 submit 的 evaluation**（`submitted_at IS NOT NULL`），draft 不计入
+- **评分公式**（按 `judge_type` 分组计算，共 4 步）：
+  1. 单评委加权分 = `criteria1×30% + criteria2×40% + criteria3×30%`（对应 Significance / Execution / Presentation）
+  2. **External 平均分** = 该 poster 所有 `judge_type='external'` 且已提交评价的加权分平均值
+  3. **Student 平均分** = 该 poster 所有 `judge_type='student'` 且已提交评价的加权分平均值
+  4. **总分 = External 平均分 × 60% + Student 平均分 × 40%**
+- 未满额（external 不足 3 人 或 student 不足 2 人）时：按已提交的该类评委平均算，标注 **`status: "in_progress"`**；两类均满额则为 **`status: "completed"`**
 - **In Progress 也参与排序**，仅通过 `status` 字段区分展示
 - 按总分降序；可选 `?category=AI`；可选写入 `poster_scores` 缓存
 
@@ -318,8 +323,8 @@ student_judge_1@showcase.local,Jane Smith,student
 ---
 
 ### 4. DELETE `/api/organizer/judges/{judge_id}` 🆕
-**功能**：删除评委  
-**状态**：需新增路由  
+**功能**：删除评委
+**状态**：需新增路由
 **实现要点**：
 - 查询 judge，若不存在返回 404
 - **建议**：若该评委已有评价，禁止删除或仅设 `is_active = False`（软删除）
@@ -328,26 +333,68 @@ student_judge_1@showcase.local,Jane Smith,student
 
 ---
 
+### 5. POST `/api/organizer/judges/{judge_id}/activate` 🆕 激活 Backup 评委
+**功能**：激活 backup 评委，生成登录二维码，按类型补位
+**状态**：需新增路由
+**实现要点**：
+- 校验目标 judge 的 `judge_role='backup'`，否则返回 400
+- Backup 评委在预录入时已绑定 `judge_type`，激活时**不需要重新指定类型**，直接按原有 `judge_type` 处理
+- 激活操作：`account_status='assigned'`、`is_available_for_event=True`、`token_version += 1`
+- 生成 JWT 编入登录 URL 返回；旧二维码因 `token_version` 递增自动失效
+- 激活后该评委进入**对应类型的手动分配池**，由 Organizer 通过 `POST /api/organizer/assignments` 手动补位：
+  - `judge_type='external'` → 补 external 缺口（某海报已有的 external 不足 3 人时使用）
+  - `judge_type='student'` → 补 student 缺口（某海报已有的 student 不足 2 人时使用）
+
+**返回示例**：
+```json
+{
+  "message": "Backup judge activated",
+  "user_id": 12,
+  "judge_type": "external",
+  "qr_login_url": "https://<frontend>/qr-login?token=<jwt>"
+}
+```
+
+**Error**：
+- 400: `{"detail": "Judge is not a backup or is already active"}`
+- 404: `{"detail": "Judge not found"}`
+
+---
+
 ## 补充说明
 
 ### 需要新增/修改的 Schema
 
 **`backend/app/schemas/user.py`**：
-- `UserCreate` 增加 `judge_type: Literal["external", "student"] | None = None`
-- `User` 响应增加 `judge_type: str | None = None`
+- `UserCreate` 增加：
+  - `judge_type: Literal["external", "student"] | None = None`
+  - `judge_role: Literal["regular", "backup"] = "regular"`
+  - `account_status: Literal["available", "standby", "assigned", "disabled"] = "available"`
+- `User` 响应增加：
+  - `judge_type: str | None = None`
+  - `judge_role: str = "regular"`
+  - `account_status: str = "available"`
+  - `checkin_phone: str | None = None`
 
 **可选新增 `backend/app/schemas/assignment.py`**：
-- `AssignmentResponse`：包含 poster 和 judge 的嵌套信息
+- `AssignmentResponse`：包含 poster 和 judge 的嵌套信息（judge 对象需含 `judge_type`，用于前端区分显示）
 
 ### 代码位置
 
 - 所有 API：`backend/app/api/organizer.py`
-- Models：`backend/app/models/`（已有，不用改）
-- Schemas：`backend/app/schemas/`（可能需补充）
+- Models：`backend/app/models/`（需迁移新增字段：`judge_role`、`account_status`、`token_version`、`checkin_phone`）
+- Schemas：`backend/app/schemas/`（按上述补充）
 
 ### 测试数据
 
-数据库里已有测试数据（8 个评委、6 张海报、24 条分配），可直接用于联调；生成逻辑改为 5 人/海报后需重做或适配。
+实际评委规模：external ~25 人（目前 21 人已报名），student ~20 人，共约 45 人。
+
+**账号池初始化建议**：预生成 60 个账号（35 external + 25 student），命名规范：
+- External：`externalJudge01@showcase.local` ～ `externalJudge35@showcase.local`
+- Student：`studentJudge01@showcase.local` ～ `studentJudge25@showcase.local`
+- 初始状态：`account_status='available'`、`judge_role='regular'`、`is_available_for_event=False`
+
+数据库里已有旧测试数据（8 个评委、6 张海报、24 条分配），新增字段迁移后需重新 seed 或适配旧数据。
 
 ---
 
@@ -379,10 +426,25 @@ student_judge_1@showcase.local,Jane Smith,student
 
 ## 联调建议
 
-1. **同学 B 先做** PATCH/DELETE（简单 CRUD），可以快速出成果
-2. **同学 A** 完成 `GET /assignments` 后，再做 `generate`（5 人：3 外+2 学），最后做手动分配 2 个接口
-3. **同学 C** 的 progress 和 leaderboard 只统计已 submit；leaderboard 返回增加 `status: completed | in_progress`
-4. 全局「评分窗口」与 Judge 端 resubmit、`GET /judge/tasks/summary` 需与 organizer 进度一起排期，便于前端做提醒与截止逻辑
-5. 每完成一个 API，在 `http://localhost:8000/docs` 测试
+### 阶段一：已有功能联调（当前优先）
+
+1. **同学 B**：确认 PATCH/DELETE posters 与 judges 已通；CSV 上传校验 `judge_type` 必填
+2. **同学 A**：验证 `generate` 按两个独立池（external 取 3、student 取 2）正确分配；测试手动补位 `POST /assignments`
+3. **同学 C**：leaderboard 计分按 `judge_type` 分组（先算 external avg、再算 student avg）；返回含 `status: completed | in_progress`；progress 红/黄/绿只计 `submitted_at IS NOT NULL`
+4. **全局**：评分窗口开关 → Judge 端 draft/submit 403 提示 → resubmit 覆盖 → `GET /judge/tasks/summary` 轮询，整体走通后前后端回归
+5. 每完成一个 API，在 `http://localhost:8000/docs` 验证入参与响应结构
+
+### 阶段二：现场签到新流程（Week 9 前完成）
+
+6. **DB 迁移优先**：补写 Alembic 迁移脚本（`judge_role`、`account_status`、`token_version`、`checkin_phone`），`alembic upgrade head` 通过后再开发新端点
+7. **账号池 seed**：运行 `seed_account_pool.py`（或更新 `create_test_data.py`），生成 60 个初始账号，验证 `account_status='available'`、`judge_type` 分布正确（35 external + 25 student）
+8. **`POST /api/checkin`**（无需 Bearer）：按 `judge_type` 加行锁取号 → 更新状态 → 生成 JWT（含 `token_version`）→ 返回 QR URL；并发测试：同时两人签到同类型不能拿到同一账号
+9. **`GET /api/auth/qr-login`**（无需 Bearer）：解码 JWT → 校验 `token_version` 与 DB 一致 → 返回标准 access_token；用旧 token（token_version 不匹配）测试应返回 401
+10. **`POST /api/organizer/judges/{id}/activate`**：激活 backup → `token_version += 1` → 返回新 QR URL；验证旧 QR 已失效
+11. **前端对接**：`CheckinPage` 提交后展示二维码 → `QrLoginPage` 扫码自动登录跳转打分页；`api/auth.ts` 的 checkin/qr-login 调用不挂 Bearer 拦截器
+
+### 阶段三：PWA 离线（Week 7）
+
+12. **前端**：Vite PWA 插件配置 Service Worker；草稿写入 IndexedDB；网络恢复后按队列依次调 `POST .../draft` 或 `POST .../submit`；若 `evaluation_open=False` 则提示「评分已关闭，本地数据无法同步」
 
 ---

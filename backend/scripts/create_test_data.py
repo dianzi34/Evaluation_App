@@ -15,6 +15,7 @@ import bcrypt
 from app.models.user import User, UserRole, JudgeType
 from app.models.poster import Poster, PosterCategory
 from app.models.assignment import Assignment
+from app.models.evaluation import Evaluation
 
 # Hardcoded password for all accounts
 DEFAULT_PASSWORD = "1234"
@@ -68,6 +69,9 @@ def create_users(db: Session):
             role=UserRole.JUDGE,
             judge_type=JudgeType.EXTERNAL,
             is_active=True,
+            judge_role="regular",
+            account_status="available",
+            token_version=0,
         )
         db.add(judge)
         judge_objects.append(judge)
@@ -80,6 +84,9 @@ def create_users(db: Session):
             role=UserRole.JUDGE,
             judge_type=JudgeType.STUDENT,
             is_active=True,
+            judge_role="regular",
+            account_status="available",
+            token_version=0,
         )
         db.add(judge)
         judge_objects.append(judge)
@@ -133,14 +140,15 @@ def create_assignments(db: Session, judges: list, posters: list):
     
     assignments_created = 0
     
-    # Group 1: poster1,2,3 (indices 0,1,2)
+    # Group 1: poster1,2,3 (indices 0,1,2) — 3 external + 2 student
     group1_judges = [
         "ExternalJudge1@gmail.com",
         "ExternalJudge2@gmail.com",
+        "ExternalJudge3@gmail.com",
         "StudentJudge1@gmail.com",
         "StudentJudge2@gmail.com",
     ]
-    
+
     for judge_email in group1_judges:
         if judge_email in judge_dict:
             judge = judge_dict[judge_email]
@@ -150,19 +158,20 @@ def create_assignments(db: Session, judges: list, posters: list):
                         poster_id=posters[poster_idx].id,
                         judge_id=judge.id,
                         is_confirmed=True,
-                        assignment_type="manual",  # Pre-assigned
+                        assignment_type="manual",
                     )
                     db.add(assignment)
                     assignments_created += 1
-    
-    # Group 2: poster4,5,6 (indices 3,4,5)
+
+    # Group 2: poster4,5,6 (indices 3,4,5) — 3 external + 2 student
     group2_judges = [
+        "ExternalJudge2@gmail.com",
         "ExternalJudge3@gmail.com",
         "ExternalJudge4@gmail.com",
         "StudentJudge3@gmail.com",
         "StudentJudge4@gmail.com",
     ]
-    
+
     for judge_email in group2_judges:
         if judge_email in judge_dict:
             judge = judge_dict[judge_email]
@@ -172,7 +181,7 @@ def create_assignments(db: Session, judges: list, posters: list):
                         poster_id=posters[poster_idx].id,
                         judge_id=judge.id,
                         is_confirmed=True,
-                        assignment_type="manual",  # Pre-assigned
+                        assignment_type="manual",
                     )
                     db.add(assignment)
                     assignments_created += 1
@@ -197,6 +206,7 @@ def main():
         existing_users = db.query(User).count()
         if existing_users > 0:
             print(f"⚠️  Found {existing_users} existing users. Clearing all data...")
+            db.query(Evaluation).delete()
             db.query(Assignment).delete()
             db.query(Poster).delete()
             db.query(User).delete()

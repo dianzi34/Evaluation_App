@@ -1,5 +1,7 @@
 import { Route } from 'react-router-dom';
 import { LoginPage } from '../pages/auth/LoginPage';
+import { CheckinPage } from '../pages/auth/CheckinPage';
+import { QrLoginPage } from '../pages/auth/QrLoginPage';
 import { JudgeDashboard } from '../pages/judge/JudgeDashboard';
 import { JudgeEvaluation } from '../pages/judge/JudgeEvaluation';
 import { JudgeReview } from '../pages/judge/JudgeReview';
@@ -14,8 +16,11 @@ import { ProtectedRoute } from '../components/auth/ProtectedRoute';
 export const AppRoutes = () => {
   return (
     <>
+      {/* Public Routes */}
       <Route exact path="/login" component={LoginPage} />
-      
+      <Route exact path="/checkin" component={CheckinPage} />
+      <Route exact path="/qr-login" component={QrLoginPage} />
+
       {/* Judge Routes */}
       <ProtectedRoute
         exact
@@ -76,4 +81,3 @@ export const AppRoutes = () => {
     </>
   );
 };
-

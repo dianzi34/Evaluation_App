@@ -9,7 +9,17 @@ export interface Judge {
   judge_type: 'external' | 'student' | null;
   is_active: boolean;
   is_available_for_event?: boolean;
+  judge_role?: string | null;
+  account_status?: string | null;
+  checkin_phone?: string | null;
   created_at: string;
+}
+
+export interface ActivateJudgeResponse {
+  judge_id: number;
+  judge_type: string | null;
+  qr_url: string;
+  message: string;
 }
 
 export interface Poster {
@@ -134,6 +144,13 @@ export const organizerApi = {
 
   deleteJudge: async (id: number): Promise<void> => {
     await apiClient.delete(`/organizer/judges/${id}`);
+  },
+
+  activateJudge: async (judgeId: number): Promise<ActivateJudgeResponse> => {
+    const response = await apiClient.post<ActivateJudgeResponse>(
+      `/organizer/judges/${judgeId}/activate`
+    );
+    return response.data;
   },
 
   uploadJudgesCSV: async (file: File): Promise<{

@@ -1,0 +1,72 @@
+# Cursor Rules — CS5340 HCI Evaluation App
+
+## 项目概述
+研究海报评审系统（CS5340）。评委对海报按 1-5 分在 3 个维度打分；管理员管理海报、评委、分配和进度。
+Monorepo：`frontend/`（React + Ionic + Capacitor）+ `backend/`（FastAPI + PostgreSQL）。
+
+## 开发行为规范
+
+### 1. 决策确认（禁止自作主张）
+遇到不确定的代码设计问题时，必须先列出选项询问，不得自行决定后直接动手。
+发现任务范围外的问题时，说明问题并询问是否处理，不得自行修改。
+
+### 2. 代码简洁性（拒绝冗余兼容代码）
+不写以下内容：
+- 兼容旧逻辑的 if 分支（除非明确要求）
+- 用不到的备用逻辑
+- TODO 占位但不实现的函数
+只完成当前需求，不过度设计。
+
+## 后端架构关键规则
+
+**文件职责：**
+- `main.py` — 挂载三个 router：`/api/auth`、`/api/judge`、`/api/organizer`；公开端点（`POST /api/checkin`、`GET /api/auth/qr-login`）不使用 `get_current_user` 依赖
+- `app/api/auth.py` — email+password 登录 + QR 登录（`GET /qr-login`）
+- `app/api/checkin.py` — 现场签到公开端点（无 Bearer）
+- `app/api/judge.py` — 评委端点；draft/submit 先检查 `evaluation_open`
+- `app/api/organizer.py` — 管理员 CRUD、分配、进度、排行榜、backup 激活
+- `app/api/dependencies.py` — `get_current_user`：对含 `token_version` claim 的 token 校验版本，无 claim 则跳过（老流程兼容）
+- `app/core/security.py` — JWT + bcrypt；`create_access_token` 支持可选 `token_version` 参数
+- `app/models/user.py` — User 模型含：`judge_type`、`judge_role`、`account_status`、`token_version`、`checkin_phone`、`is_available_for_event`
+- `app/schemas/` — Pydantic v2；`UserCreate`/`User` 含所有新字段
+
+**业务规则（不可违反）：**
+- `evaluation.submitted_at=null` = 草稿；`evaluation_open=False` 时 draft/submit 均返回 403
+- 自动分配：两个独立池 —— external（取 3 人/海报）和 student（取 2 人/海报）；均要求 `judge_role='regular'` 且 `account_status='assigned'`；backup 不进自动分配池
+- 两套登录流程并存，均不可删除：
+  - 老流程：`POST /api/auth/login`（email + password）
+  - 新流程：`POST /api/checkin`（无需 Bearer）→ 分配池账号 → 生成 QR URL → 扫码 → `GET /api/auth/qr-login?token=` → 返回 access_token
+- Backup 激活：`POST /api/organizer/judges/{id}/activate` → `account_status='assigned'`、`token_version+=1`、返回新 QR URL；旧 QR 自动失效
+
+**数据库：**
+- PostgreSQL 15，Docker 端口 5434，Alembic 管理迁移
+- 枚举值用 VARCHAR 存储（不用 PostgreSQL 原生 Enum 类型）
+- 账号池：60 个预建账号（`externalJudge01-35@showcase.local` + `studentJudge01-25@showcase.local`），初始 `account_status='available'`
+- 评分公式：单评委加权 = C1×30% + C2×40% + C3×30%；海报总分 = external 均分×60% + student 均分×40%
+
+## 前端架构关键规则
+
+- `api/client.ts` — 带 JWT 拦截器的 axios 实例；401 触发自动登出；`/api/checkin` 和 `/api/auth/qr-login` 必须用不含 Bearer 的实例
+- `store/authStore.ts` — Zustand 存储 `token`、`role`、`userId`（持久化到 localStorage）
+- `routes/AppRoutes.tsx` — `/checkin` 和 `/qr-login` 为公开路由（不经过 `ProtectedRoute`）
+
+## 常用命令
+
+```bash
+# 后端
+cd backend && source venv/bin/activate
+alembic upgrade head          # 执行迁移
+uvicorn main:app --reload --host 0.0.0.0 --port 8000
+python scripts/create_test_data.py
+python scripts/full_test.py
+
+# 前端
+cd frontend && npm run dev     # 开发服务器 port 3000
+npm run build                  # TypeScript 检查 + Vite 构建
+```
+
+## 测试账号（密码均为 1234）
+- `organizer@university.edu` — 管理员
+- `ExternalJudge1-4@gmail.com` — 外部评委（老流程）
+- `StudentJudge1-4@gmail.com` — 学生评委（老流程）
+- 新流程池账号：`externalJudge01@showcase.local` / `studentJudge01@showcase.local`

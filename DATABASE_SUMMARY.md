@@ -8,6 +8,51 @@ Based on our discussions, the database models have been updated as follows:
 - ✅ Added `judge_type` field (Enum: 'external' | 'student')
 - ✅ Used to distinguish between external judges and student judges
 - ✅ Only used when `role='judge'`
+- ✅ 账号池按 `judge_type` 预生成，命名规范：
+  - External 账号：`externalJudge01@showcase.local` ～ `externalJudge35@showcase.local`（35 个）
+  - Student 账号：`studentJudge01@showcase.local` ～ `studentJudge25@showcase.local`（25 个）
+  - 每个账号在创建时即绑定对应的 `judge_type`，签到时系统根据评委选择的类型从匹配的账号池中取号
+- ✅ Added `judge_role` field (Enum: 'regular' | 'backup', default: 'regular')
+  - `regular`：常规评委，可参与自动分配
+  - `backup`：备用评委，提前录入系统，待管理员激活后才可使用
+- ✅ Added `account_status` field (Enum: 'available' | 'standby' | 'assigned' | 'disabled', default: 'available')
+  - `available`：账号在池中待分配（未分配给任何到场者）
+  - `standby`：backup 评委的待命状态（尚未激活）
+  - `assigned`：已通过现场扫码流程分配给到场评委
+  - `disabled`：账号已禁用（如评委缺席）
+- ✅ Added `token_version` field (Integer, default: 1)
+  - 用于二维码登录 token 失效控制；每次生成新登录二维码时递增，旧 token 自动失效
+- ✅ Added `checkin_phone` field (String(20), nullable)
+  - 现场签到时评委填写的手机号；配合 `judge_type` 一起用于身份核验（确认是 external 还是 student）和找回登录二维码（按手机号 + 类型查询已分配账号）
+
+#### 三个状态字段的职责划分
+
+| 字段 | 含义 | 现有逻辑 |
+|------|------|----------|
+| `is_active` | 账号是否存在/启用（全局） | 不变；`False` 表示账号被系统禁用，不可登录 |
+| `is_available_for_event` | 评委是否已签到参与本次活动 | 不变；`True` 表示已签到，是自动分配的前提条件之一 |
+| `account_status` | 账号池分配状态（新增） | 新增；控制账号是否被分配给到场者，以及是否为 backup 待命状态 |
+
+**典型状态组合说明：**
+
+| 场景 | is_active | is_available_for_event | account_status | judge_type |
+|------|-----------|----------------------|----------------|------------|
+| External 账号待分配 | True | False | available | external |
+| Student 账号待分配 | True | False | available | student |
+| Backup External 待命 | True | False | standby | external |
+| Backup Student 待命 | True | False | standby | student |
+| External 评委已签到（可参与分配） | True | True | assigned | external |
+| Student 评委已签到（可参与分配） | True | True | assigned | student |
+| 评委缺席被禁用 | True | False | disabled | external / student |
+
+**自动分配约束**（更新）：维护两个独立分配池，backup 评委不参与自动分配：
+
+| 分配池 | 筛选条件 | 每张海报分配数 |
+|--------|----------|----------------|
+| External 池 | `judge_role='regular'` 且 `account_status='assigned'` 且 `judge_type='external'` | 3 人 |
+| Student 池 | `judge_role='regular'` 且 `account_status='assigned'` 且 `judge_type='student'` | 2 人 |
+
+两个池各自贪心均衡（从已分配海报数最少的评委中选），互不干扰。
 
 ### 2. Posters Table
 - ✅ `category` changed to Enum type, including:
@@ -80,3 +125,21 @@ Based on the provided documentation:
 - Database connection: Using Docker PostgreSQL on port 5434 to avoid conflict with local PostgreSQL
 - Migration files created and applied successfully
 - All test data populated and ready for use
+
+## 📦 账号池规划（现场签到流程）
+
+实际评委规模：
+- External judges：20–30 人（目前已有 21 人报名，本月仍在增加）
+- Student judges：约 20 人
+
+**建议预生成账号数量（含备用）**：
+
+| 类型 | 预计到场 | 建议预生成 | 备用数量 |
+|------|----------|------------|----------|
+| External | 20–30 人 | **35 个** | 5 个 |
+| Student | 约 20 人 | **25 个** | 5 个 |
+| **合计** | **约 45 人** | **60 个** | 10 个 |
+
+- 所有预生成账号初始 `account_status='available'`、`judge_role='regular'`，密码统一默认值（hash 存储）
+- Backup 评委（`judge_role='backup'`）单独录入，初始 `account_status='standby'`，不计入上述 60 个账号池
+- 实际到场人数超出账号池时，`POST /api/checkin` 返回 409，需管理员手动追加账号或激活 backup

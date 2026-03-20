@@ -227,6 +227,10 @@ def get_judges(
                     "judge_type": jtype_val,
                     "is_active": bool(j.is_active) if j.is_active is not None else True,
                     "created_at": created,
+                    "is_available_for_event": bool(j.is_available_for_event) if j.is_available_for_event is not None else False,
+                    "judge_role": j.judge_role,
+                    "account_status": j.account_status,
+                    "checkin_phone": j.checkin_phone,
                 })
             except Exception as e:
                 logging.getLogger(__name__).warning("Skip judge id=%s: %s", getattr(j, "id", "?"), e)
@@ -492,7 +496,8 @@ def generate_assignments(
         .filter(
             User.role == UserRole.JUDGE,
             User.judge_type.isnot(None),
-            User.is_available_for_event == True,
+            User.judge_role == "regular",
+            User.account_status == "assigned",
         )
         .all()
     )
@@ -545,10 +550,19 @@ def generate_assignments(
         need_stu = student_per_poster
         pick(need_ext, external_judges, "external")
         pick(need_stu, student_judges, "student")
-        # If not enough of one type, fill with the other (5 total per poster)
-        still_need = 5 - len(assigned_ids)
-        if still_need > 0:
-            pick(still_need, student_judges + external_judges, "fill")
+        ext_assigned = sum(1 for jid in assigned_ids if any(j.id == jid and j.judge_type == JudgeType.EXTERNAL for j in external_judges))
+        stu_assigned = sum(1 for jid in assigned_ids if any(j.id == jid and j.judge_type == JudgeType.STUDENT for j in student_judges))
+        missing = []
+        if ext_assigned < external_per_poster:
+            missing.append(f"{external_per_poster - ext_assigned} external judge(s)")
+        if stu_assigned < student_per_poster:
+            missing.append(f"{student_per_poster - stu_assigned} student judge(s)")
+        if missing:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Not enough judges for poster '{poster.title}': missing {', '.join(missing)}. Ensure sufficient regular+assigned judges of each type are available.",
+            )
 
     db.commit()
 
@@ -804,6 +818,50 @@ def delete_judge(
     db.commit()
     return {"message": "Deleted"}
 
+
+
+@router.post("/judges/{judge_id}/activate")
+def activate_judge(
+    judge_id: int,
+    current_user: User = Depends(get_current_organizer),
+    db: Session = Depends(get_db),
+):
+    """激活 backup 评委：更新状态、自增 token_version（使旧 QR token 失效）、颁发新 QR URL。"""
+    from datetime import timedelta
+    from app.core.security import create_access_token
+
+    judge = (
+        db.query(User)
+        .filter(User.id == judge_id, User.role == UserRole.JUDGE)
+        .first()
+    )
+    if not judge:
+        raise HTTPException(status_code=404, detail="Judge not found")
+
+    if judge.judge_role != "backup":
+        raise HTTPException(
+            status_code=400,
+            detail="Only backup judges can be activated",
+        )
+
+    judge.account_status = "assigned"
+    judge.token_version = (judge.token_version or 0) + 1
+    judge.is_available_for_event = True
+    db.commit()
+    db.refresh(judge)
+
+    token = create_access_token(
+        data={"sub": str(judge.id), "role": "judge"},
+        token_version=judge.token_version,
+        expires_delta=timedelta(minutes=15),
+    )
+
+    return {
+        "judge_id": judge.id,
+        "judge_type": judge.judge_type.value if judge.judge_type and hasattr(judge.judge_type, "value") else judge.judge_type,
+        "qr_url": f"/qr-login?token={token}",
+        "message": "Backup judge activated",
+    }
 
 def _get_or_create_event_setting(db: Session) -> EventSetting:
     row = db.query(EventSetting).filter(EventSetting.id == 1).first()

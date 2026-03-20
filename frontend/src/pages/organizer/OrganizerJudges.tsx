@@ -21,10 +21,30 @@ import {
   useIonToast,
 } from '@ionic/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { add, create, search, trash, cloudUpload, refreshOutline } from 'ionicons/icons';
+import { add, create, search, trash, cloudUpload, refreshOutline, flash } from 'ionicons/icons';
 import { useState } from 'react';
 import { organizerApi, Judge } from '../../api/organizer';
 import { BackButton } from '../../components/navigation/BackButton';
+
+const ACCOUNT_STATUS_LABEL: Record<string, string> = {
+  available: 'Available',
+  standby: 'Standby',
+  assigned: 'Assigned',
+  disabled: 'Disabled',
+};
+
+function accountStatusLabel(status?: string | null): string {
+  if (!status) return '-';
+  return ACCOUNT_STATUS_LABEL[status] ?? status;
+}
+
+function accountStatusColor(status?: string | null): string {
+  if (status === 'assigned') return '#2dd36f';
+  if (status === 'available') return '#3dc2ff';
+  if (status === 'standby') return '#ffc409';
+  if (status === 'disabled') return '#eb445a';
+  return '#92949c';
+}
 
 export const OrganizerJudges: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -32,6 +52,8 @@ export const OrganizerJudges: React.FC = () => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showUploadModal, setShowUploadModal] = useState(false);
+  const [showActivateModal, setShowActivateModal] = useState(false);
+  const [activateResult, setActivateResult] = useState<{ qr_url: string; judge_name: string } | null>(null);
   const [selectedJudge, setSelectedJudge] = useState<Judge | null>(null);
   const [formData, setFormData] = useState({
     email: '',
@@ -50,11 +72,9 @@ export const OrganizerJudges: React.FC = () => {
   const [present] = useIonToast();
   const queryClient = useQueryClient();
 
-  // Normalize filter to string so cache key is stable ('' not undefined)
   const searchKey = searchTerm ?? '';
   const typeKey = judgeTypeFilter ?? '';
 
-  // Fetch judges with search and filter
   const {
     data: judgesData,
     isLoading,
@@ -67,7 +87,6 @@ export const OrganizerJudges: React.FC = () => {
   });
   const judges = judgesData ?? [];
 
-  // Create judge mutation — same as poster: invalidate + refetch
   const createMutation = useMutation({
     mutationFn: organizerApi.createJudge,
     onSuccess: async () => {
@@ -82,7 +101,6 @@ export const OrganizerJudges: React.FC = () => {
     },
   });
 
-  // Update judge mutation — same as poster: invalidate + refetch
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: any }) => organizerApi.updateJudge(id, data),
     onSuccess: async () => {
@@ -98,7 +116,6 @@ export const OrganizerJudges: React.FC = () => {
     },
   });
 
-  // Delete judge mutation — same as poster: invalidate + refetch
   const deleteMutation = useMutation({
     mutationFn: organizerApi.deleteJudge,
     onSuccess: async () => {
@@ -111,7 +128,6 @@ export const OrganizerJudges: React.FC = () => {
     },
   });
 
-  // CSV upload mutation — same as poster: invalidate + refetch so list updates from GET /judges
   const uploadMutation = useMutation({
     mutationFn: organizerApi.uploadJudgesCSV,
     onSuccess: async (data) => {
@@ -129,9 +145,6 @@ export const OrganizerJudges: React.FC = () => {
         if (errCount > 1) message += ` (+${errCount - 1} more)`;
       }
       present({ message, duration: 5000, color: errCount > 0 ? 'warning' : 'success' });
-      if (errCount > 0) {
-        console.error('Import errors:', data.errors);
-      }
     },
     onError: (error: any) => {
       const d = error.response?.data?.detail;
@@ -140,6 +153,20 @@ export const OrganizerJudges: React.FC = () => {
       else if (Array.isArray(d) && d.length) message = d[0]?.msg ?? d[0]?.message ?? String(d[0]);
       else if (error.message) message = error.message;
       present({ message, duration: 3000, color: 'danger' });
+    },
+  });
+
+  const activateMutation = useMutation({
+    mutationFn: (judgeId: number) => organizerApi.activateJudge(judgeId),
+    onSuccess: async (data, judgeId) => {
+      queryClient.invalidateQueries({ queryKey: ['judges'] });
+      await queryClient.refetchQueries({ queryKey: ['judges'] });
+      const judge = judges.find((j) => j.id === judgeId);
+      setActivateResult({ qr_url: data.qr_url, judge_name: judge?.name ?? `Judge #${judgeId}` });
+      setShowActivateModal(true);
+    },
+    onError: (error: any) => {
+      present({ message: error.response?.data?.detail || 'Activation failed', duration: 3000, color: 'danger' });
     },
   });
 
@@ -152,7 +179,7 @@ export const OrganizerJudges: React.FC = () => {
     setSelectedJudge(judge);
     setEditFormData({
       name: judge.name,
-      password: '', // Don't pre-fill password
+      password: '',
       judge_type: judge.judge_type || null,
       is_active: judge.is_active,
       is_available_for_event: judge.is_available_for_event ?? false,
@@ -166,10 +193,15 @@ export const OrganizerJudges: React.FC = () => {
     }
   };
 
+  const handleActivate = (judge: Judge) => {
+    if (window.confirm(`Activate backup judge "${judge.name}"? This will invalidate their old QR code and generate a new one.`)) {
+      activateMutation.mutate(judge.id);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedJudge) {
-      // Only send fields that are being updated
       const updateData: any = {};
       if (editFormData.name) updateData.name = editFormData.name;
       if (editFormData.password) updateData.password = editFormData.password;
@@ -195,6 +227,10 @@ export const OrganizerJudges: React.FC = () => {
     }
     uploadMutation.mutate(csvFile);
   };
+
+  const activateQrFullUrl = activateResult
+    ? `${window.location.origin}${activateResult.qr_url}`
+    : '';
 
   return (
     <IonPage>
@@ -250,42 +286,62 @@ export const OrganizerJudges: React.FC = () => {
           Total: {isLoading ? '—' : judges.length} judge{judges.length === 1 ? '' : 's'}
         </p>
 
-        {/* Judge List - same pattern as OrganizerPosters */}
+        {/* Judge List */}
         {isLoading ? (
           <p>Loading judges...</p>
         ) : judges && judges.length > 0 ? (
           <IonList>
-            {judges.map((judge) => (
-              <IonCard key={judge.id}>
-                <IonCardHeader>
-                  <IonCardTitle>{judge.name}</IonCardTitle>
-                </IonCardHeader>
-                <IonCardContent>
-                  <p>
-                    <strong>Email:</strong> {judge.email}
-                  </p>
-                  <p>
-                    <strong>Type:</strong> {judge.judge_type || 'Not set'}
-                  </p>
-                  <p>
-                    <strong>Status:</strong> {judge.is_active ? 'Active' : 'Inactive'}
-                  </p>
-                  <p>
-                    <strong>Check-in:</strong> {judge.is_available_for_event ? 'Checked in' : 'Not checked in'}
-                  </p>
-                  <div className="flex gap-2 mt-4">
-                    <IonButton size="small" onClick={() => handleEdit(judge)}>
-                      <IonIcon icon={create} slot="start" />
-                      Edit
-                    </IonButton>
-                    <IonButton size="small" color="danger" onClick={() => handleDelete(judge)}>
-                      <IonIcon icon={trash} slot="start" />
-                      Delete
-                    </IonButton>
-                  </div>
-                </IonCardContent>
-              </IonCard>
-            ))}
+            {judges.map((judge) => {
+              const isBackupNotAssigned =
+                judge.judge_role === 'backup' && judge.account_status !== 'assigned';
+              return (
+                <IonCard key={judge.id}>
+                  <IonCardHeader>
+                    <IonCardTitle>
+                      {judge.name}
+                      {judge.judge_role === 'backup' && (
+                        <span style={{ marginLeft: 8, fontSize: 12, background: '#ffc409', color: '#000', padding: '2px 6px', borderRadius: 4 }}>
+                          Backup
+                        </span>
+                      )}
+                    </IonCardTitle>
+                  </IonCardHeader>
+                  <IonCardContent>
+                    <p><strong>Email:</strong> {judge.email}</p>
+                    <p><strong>Type:</strong> {judge.judge_type || 'Not set'}</p>
+                    <p><strong>Status:</strong> {judge.is_active ? 'Active' : 'Inactive'}</p>
+                    <p>
+                      <strong>Account Status: </strong>
+                      <span style={{ color: accountStatusColor(judge.account_status), fontWeight: 600 }}>
+                        {accountStatusLabel(judge.account_status)}
+                      </span>
+                    </p>
+                    <p><strong>Check-in Phone: </strong>{judge.checkin_phone || '-'}</p>
+                    <div className="flex gap-2 mt-4" style={{ flexWrap: 'wrap' }}>
+                      <IonButton size="small" onClick={() => handleEdit(judge)}>
+                        <IonIcon icon={create} slot="start" />
+                        Edit
+                      </IonButton>
+                      <IonButton size="small" color="danger" onClick={() => handleDelete(judge)}>
+                        <IonIcon icon={trash} slot="start" />
+                        Delete
+                      </IonButton>
+                      {isBackupNotAssigned && (
+                        <IonButton
+                          size="small"
+                          color="warning"
+                          onClick={() => handleActivate(judge)}
+                          disabled={activateMutation.isPending}
+                        >
+                          <IonIcon icon={flash} slot="start" />
+                          Activate
+                        </IonButton>
+                      )}
+                    </div>
+                  </IonCardContent>
+                </IonCard>
+              );
+            })}
           </IonList>
         ) : (
           <IonCard>
@@ -310,46 +366,26 @@ export const OrganizerJudges: React.FC = () => {
           <IonHeader>
             <IonToolbar>
               <IonTitle>Add New Judge</IonTitle>
-              <IonButton slot="end" fill="clear" onClick={() => setShowAddModal(false)}>
-                Close
-              </IonButton>
+              <IonButton slot="end" fill="clear" onClick={() => setShowAddModal(false)}>Close</IonButton>
             </IonToolbar>
           </IonHeader>
           <IonContent className="ion-padding">
             <form onSubmit={handleSubmit}>
               <IonItem>
                 <IonLabel position="stacked">Email *</IonLabel>
-                <IonInput
-                  type="email"
-                  value={formData.email}
-                  onIonInput={(e) => setFormData({ ...formData, email: e.detail.value! })}
-                  required
-                />
+                <IonInput type="email" value={formData.email} onIonInput={(e) => setFormData({ ...formData, email: e.detail.value! })} required />
               </IonItem>
               <IonItem>
                 <IonLabel position="stacked">Name *</IonLabel>
-                <IonInput
-                  value={formData.name}
-                  onIonInput={(e) => setFormData({ ...formData, name: e.detail.value! })}
-                  required
-                />
+                <IonInput value={formData.name} onIonInput={(e) => setFormData({ ...formData, name: e.detail.value! })} required />
               </IonItem>
               <IonItem>
                 <IonLabel position="stacked">Password *</IonLabel>
-                <IonInput
-                  type="password"
-                  value={formData.password}
-                  onIonInput={(e) => setFormData({ ...formData, password: e.detail.value! })}
-                  required
-                />
+                <IonInput type="password" value={formData.password} onIonInput={(e) => setFormData({ ...formData, password: e.detail.value! })} required />
               </IonItem>
               <IonItem>
                 <IonLabel position="stacked">Judge Type *</IonLabel>
-                <IonSelect
-                  value={formData.judge_type}
-                  onIonChange={(e) => setFormData({ ...formData, judge_type: e.detail.value })}
-                  required
-                >
+                <IonSelect value={formData.judge_type} onIonChange={(e) => setFormData({ ...formData, judge_type: e.detail.value })} required>
                   <IonSelectOption value="external">External</IonSelectOption>
                   <IonSelectOption value="student">Student</IonSelectOption>
                 </IonSelect>
@@ -366,35 +402,22 @@ export const OrganizerJudges: React.FC = () => {
           <IonHeader>
             <IonToolbar>
               <IonTitle>Edit Judge</IonTitle>
-              <IonButton slot="end" fill="clear" onClick={() => setShowEditModal(false)}>
-                Close
-              </IonButton>
+              <IonButton slot="end" fill="clear" onClick={() => setShowEditModal(false)}>Close</IonButton>
             </IonToolbar>
           </IonHeader>
           <IonContent className="ion-padding">
             <form onSubmit={handleSubmit}>
               <IonItem>
                 <IonLabel position="stacked">Name</IonLabel>
-                <IonInput
-                  value={editFormData.name}
-                  onIonInput={(e) => setEditFormData({ ...editFormData, name: e.detail.value! })}
-                />
+                <IonInput value={editFormData.name} onIonInput={(e) => setEditFormData({ ...editFormData, name: e.detail.value! })} />
               </IonItem>
               <IonItem>
                 <IonLabel position="stacked">New Password (leave blank to keep current)</IonLabel>
-                <IonInput
-                  type="password"
-                  value={editFormData.password}
-                  onIonInput={(e) => setEditFormData({ ...editFormData, password: e.detail.value! })}
-                  placeholder="Leave blank to keep current password"
-                />
+                <IonInput type="password" value={editFormData.password} onIonInput={(e) => setEditFormData({ ...editFormData, password: e.detail.value! })} placeholder="Leave blank to keep current password" />
               </IonItem>
               <IonItem>
                 <IonLabel position="stacked">Judge Type</IonLabel>
-                <IonSelect
-                  value={editFormData.judge_type || ''}
-                  onIonChange={(e) => setEditFormData({ ...editFormData, judge_type: e.detail.value || null })}
-                >
+                <IonSelect value={editFormData.judge_type || ''} onIonChange={(e) => setEditFormData({ ...editFormData, judge_type: e.detail.value || null })}>
                   <IonSelectOption value="">Not set</IonSelectOption>
                   <IonSelectOption value="external">External</IonSelectOption>
                   <IonSelectOption value="student">Student</IonSelectOption>
@@ -402,17 +425,11 @@ export const OrganizerJudges: React.FC = () => {
               </IonItem>
               <IonItem>
                 <IonLabel>Active</IonLabel>
-                <IonCheckbox
-                  checked={editFormData.is_active}
-                  onIonChange={(e) => setEditFormData({ ...editFormData, is_active: e.detail.checked })}
-                />
+                <IonCheckbox checked={editFormData.is_active} onIonChange={(e) => setEditFormData({ ...editFormData, is_active: e.detail.checked })} />
               </IonItem>
               <IonItem>
                 <IonLabel>Checked in for event</IonLabel>
-                <IonCheckbox
-                  checked={editFormData.is_available_for_event}
-                  onIonChange={(e) => setEditFormData({ ...editFormData, is_available_for_event: e.detail.checked })}
-                />
+                <IonCheckbox checked={editFormData.is_available_for_event} onIonChange={(e) => setEditFormData({ ...editFormData, is_available_for_event: e.detail.checked })} />
               </IonItem>
               <IonButton expand="block" type="submit" disabled={updateMutation.isPending} className="mt-4">
                 {updateMutation.isPending ? 'Updating...' : 'Update Judge'}
@@ -426,25 +443,52 @@ export const OrganizerJudges: React.FC = () => {
           <IonHeader>
             <IonToolbar>
               <IonTitle>Upload Judges CSV</IonTitle>
-              <IonButton slot="end" fill="clear" onClick={() => setShowUploadModal(false)}>
-                Close
-              </IonButton>
+              <IonButton slot="end" fill="clear" onClick={() => setShowUploadModal(false)}>Close</IonButton>
             </IonToolbar>
           </IonHeader>
           <IonContent className="ion-padding">
             <IonItem>
               <IonLabel position="stacked">CSV File</IonLabel>
-              <input
-                type="file"
-                accept=".csv"
-                onChange={(e) => setCsvFile(e.target.files?.[0] || null)}
-                style={{ marginTop: '8px' }}
-              />
+              <input type="file" accept=".csv" onChange={(e) => setCsvFile(e.target.files?.[0] || null)} style={{ marginTop: '8px' }} />
             </IonItem>
             {csvFile && <p className="mt-2">Selected: {csvFile.name}</p>}
             <IonButton expand="block" onClick={handleUpload} disabled={!csvFile || uploadMutation.isPending} className="mt-4">
               {uploadMutation.isPending ? 'Uploading...' : 'Upload CSV'}
             </IonButton>
+          </IonContent>
+        </IonModal>
+
+        {/* Activate QR Modal */}
+        <IonModal isOpen={showActivateModal} onDidDismiss={() => { setShowActivateModal(false); setActivateResult(null); }}>
+          <IonHeader>
+            <IonToolbar>
+              <IonTitle>Backup Judge Activated</IonTitle>
+              <IonButton slot="end" fill="clear" onClick={() => { setShowActivateModal(false); setActivateResult(null); }}>
+                Close
+              </IonButton>
+            </IonToolbar>
+          </IonHeader>
+          <IonContent className="ion-padding">
+            {activateResult && (
+              <div style={{ textAlign: 'center', paddingTop: 24 }}>
+                <h3 style={{ marginBottom: 8 }}>{activateResult.judge_name} has been activated</h3>
+                <p style={{ color: '#eb445a', fontWeight: 600, marginBottom: 16 }}>
+                  ⚠️ The judge must scan the QR code within 15 minutes. After expiry, re-activation is required.
+                </p>
+                <div style={{ background: '#f4f4f4', borderRadius: 8, padding: 16, marginBottom: 16, wordBreak: 'break-all', fontSize: 13, color: '#333' }}>
+                  {activateQrFullUrl}
+                </div>
+                <IonButton
+                  expand="block"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(activateQrFullUrl);
+                    present({ message: 'Link copied', duration: 2000, color: 'success' });
+                  }}
+                >
+                  Copy Login Link
+                </IonButton>
+              </div>
+            )}
           </IonContent>
         </IonModal>
       </IonContent>

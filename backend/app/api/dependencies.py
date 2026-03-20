@@ -43,6 +43,13 @@ def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User not found",
         )
+    token_version_claim = payload.get("token_version")
+    if token_version_claim is not None and token_version_claim != user.token_version:
+        logger.warning("Auth failed: token_version mismatch for user_id=%s (token=%s, db=%s)", user_id, token_version_claim, user.token_version)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="QR token has been invalidated",
+        )
     return user
 
 

@@ -15,6 +15,18 @@ class JudgeType(str, enum.Enum):
     STUDENT = "student"
 
 
+class JudgeRole(str, enum.Enum):
+    REGULAR = "regular"
+    BACKUP = "backup"
+
+
+class AccountStatus(str, enum.Enum):
+    AVAILABLE = "available"
+    STANDBY = "standby"
+    ASSIGNED = "assigned"
+    DISABLED = "disabled"
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -26,6 +38,10 @@ class User(Base):
     judge_type = Column(Enum(JudgeType, values_callable=lambda x: [e.value for e in x]), nullable=True)  # Only for judges: external or student
     is_active = Column(Boolean, default=True)
     is_available_for_event = Column(Boolean, default=False)  # Check-in: only such judges are included in generate_assignments
+    judge_role = Column(String(20), nullable=True)
+    account_status = Column(String(20), nullable=True)
+    token_version = Column(Integer, nullable=False, default=0)
+    checkin_phone = Column(String(50), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 

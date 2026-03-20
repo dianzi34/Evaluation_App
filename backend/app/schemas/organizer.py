@@ -39,6 +39,8 @@ class JudgeUpdate(BaseModel):
     is_active: bool | None = None
     is_available_for_event: bool | None = None
     password: str | None = None
+    judge_role: str | None = None
+    account_status: str | None = None
 
 
 class EvaluationWindowResponse(BaseModel):

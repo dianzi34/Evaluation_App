@@ -61,7 +61,7 @@
 |------|------|------|
 | PATCH | `/api/organizer/posters/{poster_id}` | 编辑海报（title、category、student_name） |
 | DELETE | `/api/organizer/posters/{poster_id}` | 删除海报 |
-| PATCH | `/api/organizer/judges/{judge_id}` | 编辑评委（name、password、judge_type） |
+| PATCH | `/api/organizer/judges/{judge_id}` | 编辑评委（name、password、judge_type、account_status、judge_role） |
 | DELETE | `/api/organizer/judges/{judge_id}` | 删除评委 |
 
 **Search and filter**（不一定要新路由，用 Query 参数即可）：
@@ -104,6 +104,9 @@
 | 方法 | 路径 | 状态 | 对应周 |
 |------|------|------|--------|
 | POST | `/api/auth/login` | ✅ 已实现 | W1 |
+| POST | `/api/checkin` | ❌ 需新增（公开端点，无需 Bearer） | W9 |
+| GET | `/api/auth/qr-login` | ❌ 需新增（二维码扫码自动登录） | W9 |
+| POST | `/api/organizer/judges/{id}/activate` | ❌ 需新增（激活 backup 评委） | W9 |
 | GET | `/api/judge/posters` | ✅ 已实现 | W2 |
 | GET | `/api/judge/evaluations/{poster_id}` | ✅ 已实现 | W2 |
 | POST | `/api/judge/evaluations/{poster_id}/draft` | ✅ 已实现 | W2 |
@@ -177,9 +180,15 @@
 
 ### 2.1 认证 Auth
 
-#### POST `/api/auth/login`
+> **两套登录流程并存**，现有流程完全不动：
+> - **老流程**（不变）：Organizer 在后台创建账号 → 评委用邮箱 + 密码登录 `POST /api/auth/login`
+> - **新流程**（新增）：评委现场扫对应类型的签到二维码（或选择身份）→ 填姓名 + 手机号 → 系统从**对应 `judge_type` 的账号池**中分配账号 → 生成个人登录二维码 → 评委扫码自动登录，见 `POST /api/checkin` + `GET /api/auth/qr-login`
+>
+> **账号池按 `judge_type` 分开预生成**：external 账号（`externalJudge01@showcase.local` ~ `externalJudge35@showcase.local`）与 student 账号（`studentJudge01@showcase.local` ~ `studentJudge25@showcase.local`）在创建时即绑定类型，签到时系统只在匹配类型的池中取号。
 
-**Request (JSON)**  
+#### POST `/api/auth/login`（老流程，保留）
+
+**Request (JSON)**
 ```json
 {
   "email": "string (required, email format)",
@@ -187,7 +196,7 @@
 }
 ```
 
-**Response 200**  
+**Response 200**
 ```json
 {
   "access_token": "string",
@@ -197,9 +206,75 @@
 }
 ```
 
-**Error**  
-- 401: `{"detail": "Incorrect email or password"}`  
-- 403: `{"detail": "Inactive user"}`  
+**Error**
+- 401: `{"detail": "Incorrect email or password"}`
+- 403: `{"detail": "Inactive user"}`
+
+---
+
+#### POST `/api/checkin`（新流程：现场签到，**无需 Bearer Token**）
+
+评委到场后扫签到二维码（或在签到页选择身份）进入此流程。系统根据 `judge_type` 从**对应类型的账号池**（`account_status='available'` 且 `judge_type` 匹配 且 `judge_role='regular'`）中分配账号，写入姓名与手机号，并生成含 JWT 的登录二维码链接。
+
+**现场签到入口建议（二选一）**：
+- **方案 A（双入口二维码）**：签到台摆两个二维码——External Judge 扫左边、Student Judge 扫右边，二维码 URL 已编码 `type=external` / `type=student`，前端读取后自动填入 `judge_type`，无需评委手动选择。
+- **方案 B（单入口 + 下拉）**：签到页显示下拉选择「External Judge / Student Judge」，由评委自行选择后提交。
+
+**Request (JSON)**
+```json
+{
+  "name": "string (required)",
+  "phone": "string (required, max 20 chars)",
+  "judge_type": "external | student (required)"
+}
+```
+
+**Response 200**
+```json
+{
+  "message": "Check-in successful",
+  "user_id": 5,
+  "judge_type": "external",
+  "qr_login_url": "https://<frontend>/qr-login?token=<jwt>"
+}
+```
+- `qr_login_url`：前端将此 URL 编码为二维码展示给评委扫码，token 内含 `user_id` 与 `token_version`。
+
+**Error**
+- 409: `{"detail": "No available external accounts in pool"}` 或 `"No available student accounts in pool"`（对应类型账号池已耗尽）
+- 422: 参数校验失败（含 `judge_type` 不合法）
+
+**后端实现要点**：
+1. 从 `users` 中取一条 `account_status='available'`、`judge_type=<传入值>`、`judge_role='regular'` 的记录（加行锁防并发重复分配）
+2. 更新该用户：`checkin_phone=phone`、`name=name`、`account_status='assigned'`、`is_available_for_event=True`、`token_version += 1`
+3. 生成 JWT（payload 含 `user_id`、`token_version`、`role='judge'`），编入 URL 返回
+
+---
+
+#### GET `/api/auth/qr-login`（新流程：二维码扫码自动登录，**无需 Bearer Token**）
+
+评委扫描登录二维码后，前端携带 token 参数访问此端点，验证后直接完成登录。
+
+**Query**
+- `token`: JWT 字符串（从二维码 URL 中取得）
+
+**Response 200**
+```json
+{
+  "access_token": "string",
+  "token_type": "bearer",
+  "user_id": 5,
+  "role": "judge"
+}
+```
+
+**Error**
+- 401: `{"detail": "Invalid or expired QR token"}`（token 签名错误、已过期，或 `token_version` 不匹配——说明二维码已被重新生成，旧二维码失效）
+
+**后端实现要点**：
+1. 解码 JWT，取出 `user_id` 与 `token_version`
+2. 查询 `users` 表，校验 `token_version` 与数据库一致（防旧二维码重放）
+3. 校验通过后生成标准 access_token 返回，前端存入 Zustand 并跳转打分页
 
 ---
 
@@ -318,11 +393,15 @@
 
 #### GET `/api/organizer/judges`
 
-**Query（Week 3 Search and filter）**  
-- `search`: 可选，关键词，匹配 `name` 或 `email`。  
-- `judge_type`: 可选，`external` | `student`，只返回该类型评委。
+支持按 `judge_type` 筛选，可分别查看 external 和 student 各自的签到情况（`account_status` 分布）和账号分配状态，便于 Organizer 在现场实时掌握两类评委的到场进度。
 
-**Response 200**  
+**Query（Week 3 Search and filter）**
+- `search`: 可选，关键词，匹配 `name` 或 `email`。
+- `judge_type`: 可选，`external` | `student`，只返回该类型评委。
+- `judge_role`: 可选，`regular` | `backup`，只返回该角色评委。
+- `account_status`: 可选，`available` | `standby` | `assigned` | `disabled`。
+
+**Response 200**
 ```json
 [
   {
@@ -331,12 +410,15 @@
     "name": "string",
     "role": "judge",
     "judge_type": "external" | "student" | null,
+    "judge_role": "regular" | "backup",
+    "account_status": "available" | "standby" | "assigned" | "disabled",
+    "checkin_phone": "string | null",
     "is_active": true,
+    "is_available_for_event": false,
     "created_at": "ISO 8601 datetime"
   }
 ]
 ```
-**注意**：后端 User 响应应包含 `judge_type`，便于筛选与展示。
 
 #### POST `/api/organizer/judges`（建议扩展）
 
@@ -472,7 +554,15 @@ User 对象（建议同上增加 `judge_type`）。
 **Query**  
 - `category`: 可选，与 Poster 的 category 一致；上届有「Research and Innovation」与「Discovery」两个榜单，见下数据库对照。
 
-**Response 约定建议**  
+**计分公式（按 judge_type 分组）**：
+1. 单评委加权分 = `criteria1 × 30% + criteria2 × 40% + criteria3 × 30%`
+2. External 平均分 = 所有 `judge_type='external'` 且已提交评价的加权分平均值
+3. Student 平均分 = 所有 `judge_type='student'` 且已提交评价的加权分平均值
+4. **总分 = External 平均分 × 60% + Student 平均分 × 40%**
+
+只统计 `submitted_at IS NOT NULL` 的评价；draft 不计入。未满额时按已提交数量计算，并标注 `status: "in_progress"`。
+
+**Response 约定建议**
 ```json
 [
   {
@@ -484,10 +574,11 @@ User 对象（建议同上增加 `judge_type`）。
     "overall_score": 4.25,
     "external_avg_score": 4.5,
     "student_avg_score": 3.8,
-    "evaluation_count": 6
+    "evaluation_count": 5,
+    "status": "completed | in_progress"
   }
 ]
-```  
+```
 按 `overall_score` 降序。
 
 ---
@@ -508,17 +599,46 @@ User 对象（建议同上增加 `judge_type`）。
 **DELETE `/api/organizer/posters/{poster_id}`**  
 **Response**：204 No Content 或 200 + `{"message": "Deleted"}`。删除时需考虑是否级联删除 assignments、evaluations（建议禁止删除已有评价的海报，或仅软删除）。
 
-**PATCH `/api/organizer/judges/{judge_id}`**  
-**Request (JSON)**：只传要改的字段。  
+**PATCH `/api/organizer/judges/{judge_id}`**
+**Request (JSON)**：只传要改的字段。
 ```json
 {
   "name": "string | null",
   "password": "string | null",
   "judge_type": "external | student | null",
+  "judge_role": "regular | backup | null",
+  "account_status": "available | standby | assigned | disabled | null",
   "is_active": "boolean | null"
 }
-```  
-**Response 200**：更新后的 User 对象。
+```
+**Response 200**：更新后的 User 对象（含新字段 `judge_role`、`account_status`、`checkin_phone`）。
+
+**POST `/api/organizer/judges/{judge_id}/activate`**（新增，激活 backup 评委）
+将 `judge_role='backup'` 且 `account_status='standby'` 的评委激活，生成新的登录二维码供其签到。Backup 评委在预录入时已绑定 `judge_type`，激活时无需重新指定类型，系统直接按原有 `judge_type` 生成二维码。
+
+激活后，该评委进入**对应类型的手动分配池**：
+- `judge_type='external'` 的 backup → 用于补 external 缺口（手动 `POST /api/organizer/assignments` 指定该评委）
+- `judge_type='student'` 的 backup → 用于补 student 缺口
+
+**Request**：无需 body（或可选传 `{}`)
+
+**Response 200**
+```json
+{
+  "message": "Backup judge activated",
+  "user_id": 12,
+  "judge_type": "external",
+  "qr_login_url": "https://<frontend>/qr-login?token=<jwt>"
+}
+```
+**后端实现要点**：
+1. 校验 `judge_role='backup'`，否则返回 400
+2. 更新：`account_status='assigned'`、`is_available_for_event=True`、`token_version += 1`（`judge_type` 保持原值不变）
+3. 生成 JWT 编入 URL 返回；旧二维码自动失效（token_version 已递增）
+
+**Error**
+- 400: `{"detail": "Judge is not a backup or is already active"}`
+- 404: `{"detail": "Judge not found"}`
 
 **DELETE `/api/organizer/judges/{judge_id}`**  
 **Response**：204 或 200。删除评委时需处理其 assignments/evaluations（如一并删除分配、保留历史评价或禁止删除已评分的评委）。

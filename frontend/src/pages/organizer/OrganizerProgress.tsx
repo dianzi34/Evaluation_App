@@ -17,7 +17,7 @@ import {
 } from '@ionic/react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { organizerApi, ProgressStatus } from '../../api/organizer';
+import { organizerApi } from '../../api/organizer';
 import { BackButton } from '../../components/navigation/BackButton';
 
 const CATEGORIES = [

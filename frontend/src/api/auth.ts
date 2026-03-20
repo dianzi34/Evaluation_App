@@ -1,4 +1,5 @@
-import { apiClient } from './client';
+import axios from 'axios';
+import { apiClient, API_BASE_URL_FULL } from './client';
 
 export interface LoginRequest {
   email: string;
@@ -12,12 +13,38 @@ export interface LoginResponse {
   role: 'judge' | 'organizer';
 }
 
+export interface CheckinRequest {
+  name: string;
+  phone: string;
+  judge_type: 'external' | 'student';
+}
+
+export interface CheckinResponse {
+  qr_url: string;
+  judge_name: string;
+}
+
+// Public axios instance: no Bearer interceptor, no 401→logout side-effect
+const publicClient = axios.create({
+  baseURL: API_BASE_URL_FULL,
+  headers: { 'Content-Type': 'application/json' },
+});
+
 export const authApi = {
   login: async (credentials: LoginRequest): Promise<LoginResponse> => {
-    console.log('[authApi] POST /auth/login →', { email: credentials.email });
     const response = await apiClient.post<LoginResponse>('/auth/login', credentials);
-    console.log('[authApi] Response status →', response.status, response.data);
+    return response.data;
+  },
+
+  checkin: async (data: CheckinRequest): Promise<CheckinResponse> => {
+    const response = await publicClient.post<CheckinResponse>('/checkin', data);
+    return response.data;
+  },
+
+  qrLogin: async (token: string): Promise<LoginResponse> => {
+    const response = await publicClient.get<LoginResponse>(
+      `/auth/qr-login?token=${encodeURIComponent(token)}`
+    );
     return response.data;
   },
 };
-

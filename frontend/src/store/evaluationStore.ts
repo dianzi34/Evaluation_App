@@ -20,7 +20,7 @@ interface EvaluationState {
   clearDraft: (posterId: number) => void;
 }
 
-export const useEvaluationStore = create<EvaluationState>((set) => ({
+export const useEvaluationStore = create<EvaluationState>((set, get) => ({
   drafts: new Map(),
   saveDraft: (posterId, criteria) =>
     set((state) => {
@@ -33,8 +33,7 @@ export const useEvaluationStore = create<EvaluationState>((set) => ({
       return { drafts: newDrafts };
     }),
   getDraft: (posterId) => {
-    const state = useEvaluationStore.getState();
-    return state.drafts.get(posterId);
+    return get().drafts.get(posterId);
   },
   clearDraft: (posterId) =>
     set((state) => {

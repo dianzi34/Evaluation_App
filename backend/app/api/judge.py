@@ -156,12 +156,6 @@ def save_draft(
         .filter(Evaluation.poster_id == poster_id, Evaluation.judge_id == current_user.id)
         .first()
     )
-    if existing and existing.submitted_at:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Evaluation already submitted",
-        )
-
     # Create or update draft
     if existing:
         existing.criteria1 = evaluation_data.criteria1
