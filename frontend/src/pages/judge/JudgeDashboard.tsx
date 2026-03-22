@@ -15,6 +15,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHistory } from 'react-router-dom';
 import { judgeApi } from '../../api/judge';
 import { useAuthStore } from '../../store/authStore';
+import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 
 export const JudgeDashboard: React.FC = () => {
   const history = useHistory();
@@ -65,6 +66,7 @@ export const JudgeDashboard: React.FC = () => {
   return (
     <IonPage>
       <IonHeader>
+        <EventBrandToolbar />
         <IonToolbar>
           <IonTitle>My Assigned Posters</IonTitle>
           <IonButton slot="end" onClick={handleLogout}>
@@ -120,7 +122,7 @@ export const JudgeDashboard: React.FC = () => {
             {posters?.map((poster) => (
               <IonCard key={poster.id}>
                 <IonCardHeader>
-                  <IonCardTitle>{poster.title}</IonCardTitle>
+                  <IonCardTitle className="hci-poster-title">{poster.title}</IonCardTitle>
                 </IonCardHeader>
                 <IonCardContent>
                   <p>Category: {poster.category}</p>

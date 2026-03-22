@@ -11,6 +11,7 @@ import {
 import { useHistory } from 'react-router-dom';
 import { authApi } from '../../api/auth';
 import { useAuthStore } from '../../store/authStore';
+import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 
 export const QrLoginPage: React.FC = () => {
   const history = useHistory();
@@ -46,6 +47,7 @@ export const QrLoginPage: React.FC = () => {
     return (
       <IonPage>
         <IonHeader>
+          <EventBrandToolbar />
           <IonToolbar>
             <IonTitle>QR Login</IonTitle>
           </IonToolbar>
@@ -64,6 +66,7 @@ export const QrLoginPage: React.FC = () => {
   return (
     <IonPage>
       <IonHeader>
+        <EventBrandToolbar />
         <IonToolbar>
           <IonTitle>QR Login</IonTitle>
         </IonToolbar>

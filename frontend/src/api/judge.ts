@@ -20,7 +20,8 @@ export interface Evaluation {
   comments?: string;
   submitted_at: string | null;
   created_at: string;
-  updated_at: string;
+  /** May be null for older DB rows created before `updated_at` was set on insert */
+  updated_at: string | null;
 }
 
 export interface EvaluationRequest {

@@ -13,6 +13,7 @@ import {
 import { useHistory } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 import { BackButton } from '../../components/navigation/BackButton';
+import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 
 export const OrganizerDashboard: React.FC = () => {
   const history = useHistory();
@@ -26,6 +27,7 @@ export const OrganizerDashboard: React.FC = () => {
   return (
     <IonPage>
       <IonHeader>
+        <EventBrandToolbar />
         <IonToolbar>
           <BackButton to="/login" />
           <IonTitle>Organizer Dashboard</IonTitle>

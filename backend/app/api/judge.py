@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List
@@ -13,6 +15,10 @@ from app.schemas.evaluation import Evaluation as EvaluationSchema, EvaluationCre
 from pydantic import BaseModel
 
 router = APIRouter()
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 class JudgeMeResponse(BaseModel):
@@ -162,7 +168,9 @@ def save_draft(
         existing.criteria2 = evaluation_data.criteria2
         existing.criteria3 = evaluation_data.criteria3
         existing.comments = evaluation_data.comments
+        existing.updated_at = _utcnow()
     else:
+        now = _utcnow()
         evaluation = Evaluation(
             poster_id=poster_id,
             judge_id=current_user.id,
@@ -170,6 +178,7 @@ def save_draft(
             criteria2=evaluation_data.criteria2,
             criteria3=evaluation_data.criteria3,
             comments=evaluation_data.comments,
+            updated_at=now,
         )
         db.add(evaluation)
 
@@ -208,13 +217,14 @@ def submit_evaluation(
         .first()
     )
 
-    from datetime import datetime
+    now = _utcnow()
     if evaluation:
         evaluation.criteria1 = evaluation_data.criteria1
         evaluation.criteria2 = evaluation_data.criteria2
         evaluation.criteria3 = evaluation_data.criteria3
         evaluation.comments = evaluation_data.comments
-        evaluation.submitted_at = datetime.utcnow()
+        evaluation.submitted_at = now
+        evaluation.updated_at = now
     else:
         evaluation = Evaluation(
             poster_id=poster_id,
@@ -223,7 +233,8 @@ def submit_evaluation(
             criteria2=evaluation_data.criteria2,
             criteria3=evaluation_data.criteria3,
             comments=evaluation_data.comments,
-            submitted_at=datetime.utcnow(),
+            submitted_at=now,
+            updated_at=now,
         )
         db.add(evaluation)
 

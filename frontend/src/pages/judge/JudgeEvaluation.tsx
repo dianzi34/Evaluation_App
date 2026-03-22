@@ -1,5 +1,9 @@
 import {
+  IonBackButton,
   IonButton,
+  IonButtons,
+  IonCard,
+  IonCardContent,
   IonContent,
   IonHeader,
   IonItem,
@@ -16,6 +20,8 @@ import { useEffect, useState } from 'react';
 import { useHistory, useParams } from 'react-router-dom';
 import { judgeApi } from '../../api/judge';
 import { useEvaluationStore } from '../../store/evaluationStore';
+import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
+import { EvaluationGuideModal } from '../../components/judge/EvaluationGuideModal';
 
 export const JudgeEvaluation: React.FC = () => {
   const { posterId } = useParams<{ posterId: string }>();
@@ -28,29 +34,52 @@ export const JudgeEvaluation: React.FC = () => {
   const [criteria2, setCriteria2] = useState<number>(3);
   const [criteria3, setCriteria3] = useState<number>(3);
   const [comments, setComments] = useState('');
+  const [guideModalOpen, setGuideModalOpen] = useState(false);
 
   const { data: existingEvaluation, isLoading } = useQuery({
     queryKey: ['evaluation', posterId],
     queryFn: () => judgeApi.getEvaluation(Number(posterId)),
   });
 
+  const { data: assignedPosters } = useQuery({
+    queryKey: ['judge-posters'],
+    queryFn: judgeApi.getAssignedPosters,
+  });
+
+  const poster = assignedPosters?.find((p) => p.id === Number(posterId));
+
+  // Depend on stable fields only — refetches that return a new object reference
+  // must not reset scores while dragging.
   useEffect(() => {
     if (existingEvaluation) {
       setCriteria1(existingEvaluation.criteria1);
       setCriteria2(existingEvaluation.criteria2);
       setCriteria3(existingEvaluation.criteria3);
       setComments(existingEvaluation.comments || '');
-    } else {
-      // Load draft if exists
-      const draft = getDraft(Number(posterId));
-      if (draft) {
-        setCriteria1(draft.criteria.criteria1 || 3);
-        setCriteria2(draft.criteria.criteria2 || 3);
-        setCriteria3(draft.criteria.criteria3 || 3);
-        setComments(draft.criteria.comments || '');
-      }
+      return;
     }
-  }, [existingEvaluation, posterId, getDraft]);
+    const draft = getDraft(Number(posterId));
+    if (draft) {
+      setCriteria1(draft.criteria.criteria1 || 3);
+      setCriteria2(draft.criteria.criteria2 || 3);
+      setCriteria3(draft.criteria.criteria3 || 3);
+      setComments(draft.criteria.comments || '');
+    } else {
+      setCriteria1(3);
+      setCriteria2(3);
+      setCriteria3(3);
+      setComments('');
+    }
+  }, [
+    posterId,
+    existingEvaluation?.id,
+    existingEvaluation?.submitted_at,
+    existingEvaluation?.criteria1,
+    existingEvaluation?.criteria2,
+    existingEvaluation?.criteria3,
+    existingEvaluation?.comments,
+    getDraft,
+  ]);
 
   // Auto-save draft
   useEffect(() => {
@@ -103,66 +132,125 @@ export const JudgeEvaluation: React.FC = () => {
   if (isLoading) {
     return (
       <IonPage>
-        <IonContent>Loading...</IonContent>
+        <IonHeader>
+          <EventBrandToolbar />
+          <IonToolbar>
+            <IonButtons slot="start">
+              <IonBackButton defaultHref="/judge/dashboard" />
+            </IonButtons>
+            <IonTitle>Loading…</IonTitle>
+          </IonToolbar>
+        </IonHeader>
+        <IonContent className="ion-padding">Loading…</IonContent>
       </IonPage>
     );
   }
 
-  const isSubmitted = existingEvaluation?.submitted_at !== null;
+  // `null` API result must not count as submitted (`undefined !== null` was true and disabled sliders).
+  const isSubmitted = Boolean(existingEvaluation?.submitted_at);
+
+  const posterHeadline =
+    poster?.title ?? (assignedPosters ? `Poster #${posterId}` : 'Evaluate Poster');
 
   return (
-    <IonPage>
+    <>
+      <IonPage>
       <IonHeader>
+        <EventBrandToolbar />
         <IonToolbar>
-          <IonTitle>Evaluate Poster</IonTitle>
+          <IonButtons slot="start">
+            <IonBackButton defaultHref="/judge/dashboard" text="Back" />
+          </IonButtons>
+          <IonTitle className="ion-text-wrap">{posterHeadline}</IonTitle>
         </IonToolbar>
       </IonHeader>
       <IonContent className="ion-padding">
         <div className="space-y-6">
-          <IonItem>
-            <IonLabel>
-              <h2>Criteria 1</h2>
-              <p>Score: {criteria1}/5</p>
-            </IonLabel>
+          {poster && (
+            <div className="ion-margin-bottom">
+              <p className="ion-no-margin text-sm" style={{ opacity: 0.8 }}>
+                <strong>Category:</strong> {poster.category}
+              </p>
+              <p className="ion-no-margin ion-margin-top text-sm" style={{ opacity: 0.8 }}>
+                <strong>Student:</strong> {poster.student_name}
+              </p>
+            </div>
+          )}
+          {assignedPosters && !poster && (
+            <p className="ion-margin-bottom text-sm" style={{ color: 'var(--ion-color-warning)' }}>
+              This poster is not in your assigned list. If you opened an old link, go back to the
+              dashboard.
+            </p>
+          )}
+          <IonCard className="hci-judge-eval-guide ion-margin-bottom">
+            <IonCardContent>
+              <h2 className="ion-text-center ion-no-margin hci-judge-eval-guide-title">
+                <span className="block">Evaluation Guide</span>
+                <span className="block">for Judges</span>
+              </h2>
+              <p className="ion-text-center ion-no-margin ion-margin-top hci-judge-eval-guide-subtitle">
+                Check Before You Start
+              </p>
+              <div className="ion-text-center ion-margin-top">
+                <IonButton
+                  shape="round"
+                  className="hci-judge-eval-guide-check"
+                  onClick={() => setGuideModalOpen(true)}
+                >
+                  Check
+                </IonButton>
+              </div>
+            </IonCardContent>
+          </IonCard>
+          {/* Do not put IonRange inside IonItem with IonLabel — on web the item
+              layout often blocks pointer events to the range / hides the knob. */}
+          <div className="pb-2">
+            <h2 className="ion-no-margin">Criteria 1 Significance &amp; Innovation</h2>
+            <p className="ion-no-margin ion-margin-bottom">Score: {criteria1}/5</p>
             <IonRange
               min={1}
               max={5}
               step={1}
+              pin
+              snaps
               value={criteria1}
+              onIonInput={(e) => setCriteria1(e.detail.value as number)}
               onIonChange={(e) => setCriteria1(e.detail.value as number)}
               disabled={isSubmitted}
             />
-          </IonItem>
+          </div>
 
-          <IonItem>
-            <IonLabel>
-              <h2>Criteria 2</h2>
-              <p>Score: {criteria2}/5</p>
-            </IonLabel>
+          <div className="pb-2">
+            <h2 className="ion-no-margin">Criteria 2 Execution &amp; Rigor</h2>
+            <p className="ion-no-margin ion-margin-bottom">Score: {criteria2}/5</p>
             <IonRange
               min={1}
               max={5}
               step={1}
+              pin
+              snaps
               value={criteria2}
+              onIonInput={(e) => setCriteria2(e.detail.value as number)}
               onIonChange={(e) => setCriteria2(e.detail.value as number)}
               disabled={isSubmitted}
             />
-          </IonItem>
+          </div>
 
-          <IonItem>
-            <IonLabel>
-              <h2>Criteria 3</h2>
-              <p>Score: {criteria3}/5</p>
-            </IonLabel>
+          <div className="pb-2">
+            <h2 className="ion-no-margin">Criteria 3 Presentation &amp; Collaboration</h2>
+            <p className="ion-no-margin ion-margin-bottom">Score: {criteria3}/5</p>
             <IonRange
               min={1}
               max={5}
               step={1}
+              pin
+              snaps
               value={criteria3}
+              onIonInput={(e) => setCriteria3(e.detail.value as number)}
               onIonChange={(e) => setCriteria3(e.detail.value as number)}
               disabled={isSubmitted}
             />
-          </IonItem>
+          </div>
 
           <IonItem>
             <IonLabel position="stacked">Comments</IonLabel>
@@ -188,6 +276,8 @@ export const JudgeEvaluation: React.FC = () => {
         </div>
       </IonContent>
     </IonPage>
+      <EvaluationGuideModal isOpen={guideModalOpen} onDismiss={() => setGuideModalOpen(false)} />
+    </>
   );
 };
 

@@ -21,6 +21,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { organizerApi, Assignment } from '../../api/organizer';
 import { BackButton } from '../../components/navigation/BackButton';
+import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 
 const REQUIRED_EXTERNAL = 3;
 const REQUIRED_STUDENT = 2;
@@ -158,6 +159,7 @@ export const OrganizerAssignments: React.FC = () => {
   return (
     <IonPage>
       <IonHeader>
+        <EventBrandToolbar />
         <IonToolbar>
           <BackButton to="/organizer/dashboard" />
           <IonTitle>Manage Assignments</IonTitle>
@@ -273,7 +275,7 @@ export const OrganizerAssignments: React.FC = () => {
                 }}
               >
                 <IonCardHeader className="flex flex-row items-center justify-between gap-2">
-                  <IonCardTitle className="flex-1">{group.poster.title}</IonCardTitle>
+                  <IonCardTitle className="flex-1 hci-poster-title">{group.poster.title}</IonCardTitle>
                   <IonBadge color={group.isComplete ? 'success' : 'danger'}>
                     {group.isComplete ? 'Active' : 'Incomplete'}
                   </IonBadge>

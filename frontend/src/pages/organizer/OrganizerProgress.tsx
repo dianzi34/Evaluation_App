@@ -19,6 +19,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { organizerApi } from '../../api/organizer';
 import { BackButton } from '../../components/navigation/BackButton';
+import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 
 const CATEGORIES = [
   'AI',
@@ -70,6 +71,7 @@ export const OrganizerProgress: React.FC = () => {
   return (
     <IonPage>
       <IonHeader>
+        <EventBrandToolbar />
         <IonToolbar>
           <BackButton to="/organizer/dashboard" />
           <IonTitle>Evaluation Progress</IonTitle>
@@ -109,7 +111,7 @@ export const OrganizerProgress: React.FC = () => {
               <IonCard key={item.poster_id}>
                 <IonCardHeader>
                   <div className="flex items-center justify-between">
-                    <IonCardTitle>{item.poster_title}</IonCardTitle>
+                    <IonCardTitle className="hci-poster-title">{item.poster_title}</IonCardTitle>
                     <IonBadge color={getStatusColor(item.status)}>{getStatusText(item.status)}</IonBadge>
                   </div>
                 </IonCardHeader>

@@ -24,6 +24,7 @@ import { add, create, search, trash, cloudUpload } from 'ionicons/icons';
 import { useState } from 'react';
 import { organizerApi, Poster } from '../../api/organizer';
 import { BackButton } from '../../components/navigation/BackButton';
+import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 
 const CATEGORIES = [
   'AI',
@@ -154,6 +155,7 @@ export const OrganizerPosters: React.FC = () => {
   return (
     <IonPage>
       <IonHeader>
+        <EventBrandToolbar />
         <IonToolbar>
           <BackButton to="/organizer/dashboard" />
           <IonTitle>Manage Posters</IonTitle>
@@ -212,7 +214,7 @@ export const OrganizerPosters: React.FC = () => {
             {posters.map((poster) => (
               <IonCard key={poster.id}>
                 <IonCardHeader>
-                  <IonCardTitle>{poster.title}</IonCardTitle>
+                  <IonCardTitle className="hci-poster-title">{poster.title}</IonCardTitle>
                 </IonCardHeader>
                 <IonCardContent>
                   <p>
@@ -249,6 +251,7 @@ export const OrganizerPosters: React.FC = () => {
         {/* Add Modal */}
         <IonModal isOpen={showAddModal} onDidDismiss={() => setShowAddModal(false)}>
           <IonHeader>
+            <EventBrandToolbar />
             <IonToolbar>
               <IonTitle>Add New Poster</IonTitle>
               <IonButton slot="end" fill="clear" onClick={() => setShowAddModal(false)}>
@@ -298,6 +301,7 @@ export const OrganizerPosters: React.FC = () => {
         {/* Edit Modal */}
         <IonModal isOpen={showEditModal} onDidDismiss={() => setShowEditModal(false)}>
           <IonHeader>
+            <EventBrandToolbar />
             <IonToolbar>
               <IonTitle>Edit Poster</IonTitle>
               <IonButton slot="end" fill="clear" onClick={() => setShowEditModal(false)}>
@@ -347,6 +351,7 @@ export const OrganizerPosters: React.FC = () => {
         {/* Upload CSV Modal */}
         <IonModal isOpen={showUploadModal} onDidDismiss={() => setShowUploadModal(false)}>
           <IonHeader>
+            <EventBrandToolbar />
             <IonToolbar>
               <IonTitle>Upload Posters CSV</IonTitle>
               <IonButton slot="end" fill="clear" onClick={() => setShowUploadModal(false)}>

@@ -2,12 +2,273 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  /* Standard system UI sans-serif (everything except explicit titles) */
+  --hci-ui-font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    Helvetica, Arial, sans-serif;
+  /* Sampled from the provided screenshot */
+  --hci-button-red: #c80000;
+  --hci-button-red-disabled: #e08080;
+  --hci-title-font: 'Libre Baskerville', Georgia, 'Times New Roman', serif;
+}
+
+html,
+body,
+ion-app {
+  font-family: var(--hci-ui-font);
+}
+
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Event header strip (black bar + N + white title) */
+.hci-event-brand-banner {
+  background: #000000;
+  color: #ffffff;
+  padding: 10px 16px;
+  box-sizing: border-box;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+}
+
+.hci-event-brand-inner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+.hci-event-brand-logo {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  display: block;
+  object-fit: contain;
+  object-position: center;
+}
+
+.hci-event-brand-text {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--hci-ui-font);
+  font-size: clamp(0.8rem, 2.5vw, 0.95rem);
+  font-weight: 600;
+  color: #ffffff;
+  line-height: 1.25;
+}
+
+/* Ionic toolbar titles (poster names, page titles) — system UI */
+ion-title {
+  font-family: var(--hci-ui-font);
+}
+
+/* Section / card headings — Libre Baskerville */
+ion-card-title,
+h1,
+h2,
+h3 {
+  font-family: var(--hci-title-font);
+}
+
+/* Poster names use system UI font (not Libre Baskerville) */
+ion-card-title.hci-poster-title {
+  font-family: var(--hci-ui-font) !important;
+}
+
+/* Judge evaluation — “Evaluation Guide for Judges” card */
+ion-card.hci-judge-eval-guide {
+  --background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.1);
+}
+
+ion-card.hci-judge-eval-guide ion-card-content {
+  padding: 1.25rem 1rem;
+}
+
+.hci-judge-eval-guide-title {
+  font-size: 1.2rem;
+  font-weight: 400;
+  color: #000000;
+  line-height: 1.3;
+}
+
+.hci-judge-eval-guide-subtitle {
+  font-family: var(--hci-ui-font);
+  font-size: 0.875rem;
+  color: #000000;
+}
+
+ion-button.hci-judge-eval-guide-check {
+  --border-radius: 9999px;
+}
+
+/* Full-screen evaluation guide modal (CHECK button) */
+ion-modal.hci-evaluation-guide-modal {
+  --width: 100%;
+  --height: 100%;
+  --max-width: 100%;
+  --border-radius: 0;
+}
+
+ion-modal.hci-evaluation-guide-modal ion-title {
+  font-weight: 400;
+}
+
+.hci-evaluation-guide-body {
+  max-width: 720px;
+  margin-inline: auto;
+  padding-bottom: 8px;
+}
+
+.hci-evaluation-guide-body .hci-evaluation-guide-h2,
+.hci-evaluation-guide-body .hci-evaluation-guide-criteria,
+.hci-evaluation-guide-body h2,
+.hci-evaluation-guide-body h3 {
+  font-weight: 400;
+}
+
+.hci-evaluation-guide-body .hci-evaluation-guide-criteria {
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.hci-evaluation-guide-body p,
+.hci-evaluation-guide-body li {
+  font-family: var(--hci-ui-font);
+  font-size: 0.95rem;
+  color: #111;
+}
+
+.hci-evaluation-guide-body p strong {
+  font-weight: 700;
+}
+
+/* Scoring scale list: 1: 2: … — flex keeps the colon close to the first word */
+ol.hci-evaluation-guide-list {
+  list-style: none;
+  counter-reset: hci-score-scale;
+  padding-inline-start: 0;
+}
+
+ol.hci-evaluation-guide-list li {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.25em;
+  counter-increment: hci-score-scale;
+  margin-bottom: 0.35rem;
+}
+
+ol.hci-evaluation-guide-list li::before {
+  content: counter(hci-score-scale) ':';
+  flex: 0 0 auto;
+  font-weight: 400;
+}
+
+/* Criteria sub-lists: (1) (2) (3) … — each <ul> restarts numbering */
+ul.hci-evaluation-guide-num-list {
+  list-style: none;
+  padding-inline-start: 0;
+  counter-reset: hci-guide-num;
+}
+
+ul.hci-evaluation-guide-num-list li {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.25em;
+  counter-increment: hci-guide-num;
+  margin-bottom: 0.35rem;
+}
+
+ul.hci-evaluation-guide-num-list li::before {
+  content: '(' counter(hci-guide-num) ')';
+  flex: 0 0 auto;
+  font-weight: 400;
+}
+
+/* Score sliders (Evaluate Poster) — red track/knob/pin instead of default primary blue */
+ion-range {
+  /* MD default track is 2px; a bit thicker for visibility */
+  --bar-height: 5px;
+  --bar-border-radius: 3px;
+  --bar-background: rgba(200, 0, 0, 0.22);
+  --bar-background-active: var(--hci-button-red);
+  --knob-background: var(--hci-button-red);
+  /* Prior tune was 26px; ~+30% → 34px. --height fits touch handle (2× knob-size). */
+  --knob-size: 34px;
+  --height: 72px;
+  --knob-box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  --pin-background: var(--hci-button-red);
+  --pin-color: #ffffff;
+}
+
+/* Make all Ionic buttons match the screenshot style. */
+ion-button {
+  font-family: var(--hci-ui-font) !important;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+
+  --background: var(--hci-button-red);
+  --background-hover: var(--hci-button-red);
+  --background-focused: var(--hci-button-red);
+  --background-activated: #b00000;
+  --border-color: var(--hci-button-red);
+  --color: #ffffff;
+
+  --background-disabled: var(--hci-button-red-disabled);
+  --color-disabled: #ffffff;
+  --border-color-disabled: var(--hci-button-red-disabled);
+
+  /* Avoid Ionic default disabled opacity affecting our sampled disabled color. */
+  opacity: 1 !important;
+  box-shadow: none !important;
+}
+
+ion-button[color='primary'],
+ion-button[color='secondary'],
+ion-button[color='danger'],
+ion-button[color='success'],
+ion-button[color='warning'],
+ion-button[color='tertiary'] {
+  --background: var(--hci-button-red);
+  --background-hover: var(--hci-button-red);
+  --background-focused: var(--hci-button-red);
+  --background-activated: #b00000;
+  --border-color: var(--hci-button-red);
+  --color: #ffffff;
+  --background-disabled: var(--hci-button-red-disabled);
+  --color-disabled: #ffffff;
+  --border-color-disabled: var(--hci-button-red-disabled);
+}
+
+ion-button[fill='outline'] {
+  --background: transparent;
+  --border-color: var(--hci-button-red);
+  --color: var(--hci-button-red);
+}
+
+ion-button[fill='outline'][disabled] {
+  --border-color: var(--hci-button-red-disabled);
+  --color: #ffffff;
+  --background: transparent;
+}
+
+ion-button[fill='clear'] {
+  --background: transparent;
+  --border-color: transparent;
+  --color: var(--hci-button-red);
+  --box-shadow: none;
+}
+
+ion-button[fill='clear'][disabled] {
+  --color: var(--hci-button-red-disabled);
 }
 

@@ -25,7 +25,8 @@ class Evaluation(EvaluationBase):
     judge_id: int
     submitted_at: Optional[datetime] = None
     created_at: datetime
-    updated_at: datetime
+    # DB column is nullable and was only filled on UPDATE (not INSERT) before API fixes
+    updated_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True

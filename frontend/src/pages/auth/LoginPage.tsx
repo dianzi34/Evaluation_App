@@ -1,15 +1,19 @@
 import {
   IonButton,
   IonContent,
+  IonHeader,
   IonInput,
   IonItem,
   IonLabel,
   IonPage,
+  IonTitle,
+  IonToolbar,
 } from '@ionic/react';
 import { useState } from 'react';
 import { useHistory } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 import { authApi } from '../../api/auth';
+import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 
 export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -62,6 +66,12 @@ export const LoginPage: React.FC = () => {
 
   return (
     <IonPage>
+      <IonHeader>
+        <EventBrandToolbar />
+        <IonToolbar>
+          <IonTitle>Sign in</IonTitle>
+        </IonToolbar>
+      </IonHeader>
       <IonContent className="ion-padding">
         <div className="flex flex-col items-center justify-center min-h-screen">
           <h1 className="text-2xl font-bold mb-8">Evaluation App</h1>

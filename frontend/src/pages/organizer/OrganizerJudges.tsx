@@ -25,6 +25,7 @@ import { add, create, search, trash, cloudUpload, refreshOutline, flash } from '
 import { useState } from 'react';
 import { organizerApi, Judge } from '../../api/organizer';
 import { BackButton } from '../../components/navigation/BackButton';
+import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 
 const ACCOUNT_STATUS_LABEL: Record<string, string> = {
   available: 'Available',
@@ -235,6 +236,7 @@ export const OrganizerJudges: React.FC = () => {
   return (
     <IonPage>
       <IonHeader>
+        <EventBrandToolbar />
         <IonToolbar>
           <BackButton to="/organizer/dashboard" />
           <IonTitle>Manage Judges</IonTitle>
@@ -364,6 +366,7 @@ export const OrganizerJudges: React.FC = () => {
         {/* Add Modal */}
         <IonModal isOpen={showAddModal} onDidDismiss={() => setShowAddModal(false)}>
           <IonHeader>
+            <EventBrandToolbar />
             <IonToolbar>
               <IonTitle>Add New Judge</IonTitle>
               <IonButton slot="end" fill="clear" onClick={() => setShowAddModal(false)}>Close</IonButton>
@@ -400,6 +403,7 @@ export const OrganizerJudges: React.FC = () => {
         {/* Edit Modal */}
         <IonModal isOpen={showEditModal} onDidDismiss={() => setShowEditModal(false)}>
           <IonHeader>
+            <EventBrandToolbar />
             <IonToolbar>
               <IonTitle>Edit Judge</IonTitle>
               <IonButton slot="end" fill="clear" onClick={() => setShowEditModal(false)}>Close</IonButton>
@@ -441,6 +445,7 @@ export const OrganizerJudges: React.FC = () => {
         {/* Upload CSV Modal */}
         <IonModal isOpen={showUploadModal} onDidDismiss={() => setShowUploadModal(false)}>
           <IonHeader>
+            <EventBrandToolbar />
             <IonToolbar>
               <IonTitle>Upload Judges CSV</IonTitle>
               <IonButton slot="end" fill="clear" onClick={() => setShowUploadModal(false)}>Close</IonButton>
@@ -461,6 +466,7 @@ export const OrganizerJudges: React.FC = () => {
         {/* Activate QR Modal */}
         <IonModal isOpen={showActivateModal} onDidDismiss={() => { setShowActivateModal(false); setActivateResult(null); }}>
           <IonHeader>
+            <EventBrandToolbar />
             <IonToolbar>
               <IonTitle>Backup Judge Activated</IonTitle>
               <IonButton slot="end" fill="clear" onClick={() => { setShowActivateModal(false); setActivateResult(null); }}>

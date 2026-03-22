@@ -16,6 +16,7 @@ import {
 } from '@ionic/react';
 import { QRCodeSVG } from 'qrcode.react';
 import { authApi, CheckinResponse } from '../../api/auth';
+import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 
 export const CheckinPage: React.FC = () => {
   const [name, setName] = useState('');
@@ -59,6 +60,7 @@ export const CheckinPage: React.FC = () => {
     return (
       <IonPage>
         <IonHeader>
+          <EventBrandToolbar />
           <IonToolbar>
             <IonTitle>Check-in Successful</IonTitle>
           </IonToolbar>
@@ -99,6 +101,7 @@ export const CheckinPage: React.FC = () => {
   return (
     <IonPage>
       <IonHeader>
+        <EventBrandToolbar />
         <IonToolbar>
           <IonTitle>Judge Check-in</IonTitle>
         </IonToolbar>

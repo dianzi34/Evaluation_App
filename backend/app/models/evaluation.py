@@ -23,7 +23,11 @@ class Evaluation(Base):
     comments = Column(String, nullable=True)
     submitted_at = Column(DateTime(timezone=True), nullable=True)  # null = draft, not null = submitted
     created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+    updated_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
 
     # Unique constraint: one judge can only evaluate a poster once
     __table_args__ = (
