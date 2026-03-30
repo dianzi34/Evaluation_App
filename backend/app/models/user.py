@@ -42,6 +42,11 @@ class User(Base):
     account_status = Column(String(20), nullable=True)
     token_version = Column(Integer, nullable=False, default=0)
     checkin_phone = Column(String(50), nullable=True)
+    # Set when judge checks in (public /judge flow or POST /judge/checkin). Used to break ties in auto-assign: earlier check-in gets posters first when workload is equal.
+    checkin_at = Column(DateTime(timezone=True), nullable=True)
+    # Pool account sequence (1..N) from externalJudge{N}@ / studentJudge{N}@; used for PRD round-robin poster groups.
+    account_number = Column(Integer, nullable=True)
+    judge_presence_status = Column(String(20), nullable=True)  # active | left (PRD judge status at event)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 

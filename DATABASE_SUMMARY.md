@@ -24,6 +24,8 @@ Based on our discussions, the database models have been updated as follows:
   - 用于二维码登录 token 失效控制；每次生成新登录二维码时递增，旧 token 自动失效
 - ✅ Added `checkin_phone` field (String(20), nullable)
   - 现场签到时评委填写的手机号；配合 `judge_type` 一起用于身份核验（确认是 external 还是 student）和找回登录二维码（按手机号 + 类型查询已分配账号）
+- ✅ Added `checkin_at` field (DateTime with timezone, nullable)
+  - 首次签到成功时写入 UTC 时间；**自动分配**时按 `checkin_at` 对外部评委、学生评委分别**排序**，海报按 `id` 升序切成连续块；每块对应「签到顺序里连续几位评委」的滑动窗口（每张海报仍 3 外部 + 2 学生）。块大小 ≈ `ceil(海报数 / 该类型评委数)`（外部与学生可不同）。
 
 #### 三个状态字段的职责划分
 
@@ -63,7 +65,12 @@ Based on our discussions, the database models have been updated as follows:
   - Cybersecurity
   - Game Development
   - UX/UI Design
+  - Research/Capstone
   - Other
+- ✅ `leaderboard_track` (string, NOT NULL, default `research_innovation`): dual-leaderboard bucket for proposal **Type 1 / Type 2**
+  - `research_innovation` — Research and Innovation leaderboard
+  - `discovery` — Discovery leaderboard  
+  Independent from `category` (domain tags vs. award track). Used to filter/sort per-track leaderboards later.
 - ✅ `qr_code` changed to nullable (not needed for now)
 
 ### 3. Evaluations Table
