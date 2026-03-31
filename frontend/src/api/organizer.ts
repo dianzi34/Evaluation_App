@@ -60,6 +60,8 @@ export interface ProgressStatus {
   status: 'red' | 'yellow' | 'green';
 }
 
+export type LeaderboardTrackParam = 'research' | 'discovery_seeds';
+
 export interface LeaderboardEntry {
   rank: number;
   poster_id: number;
@@ -70,6 +72,8 @@ export interface LeaderboardEntry {
   external_avg_score: number;
   student_avg_score: number;
   evaluation_count: number;
+  is_eligible: boolean;
+  status: 'completed' | 'in_progress';
 }
 
 export const organizerApi = {
@@ -233,9 +237,13 @@ export const organizerApi = {
     return response.data;
   },
 
-  // Leaderboard
-  getLeaderboard: async (category?: string): Promise<LeaderboardEntry[]> => {
-    const params = category ? { category } : {};
+  // Leaderboard (required track per PRD dual leaderboards)
+  getLeaderboard: async (
+    track: LeaderboardTrackParam,
+    category?: string
+  ): Promise<LeaderboardEntry[]> => {
+    const params: Record<string, string> = { track };
+    if (category) params.category = category;
     const response = await apiClient.get<LeaderboardEntry[]>('/organizer/leaderboard', { params });
     return response.data;
   },
@@ -252,8 +260,9 @@ export const organizerApi = {
     return response.data;
   },
 
-  exportLeaderboard: async (category?: string): Promise<Blob> => {
-    const params = category ? { category } : {};
+  exportLeaderboard: async (track: LeaderboardTrackParam, category?: string): Promise<Blob> => {
+    const params: Record<string, string> = { track };
+    if (category) params.category = category;
     const response = await apiClient.get('/organizer/export/leaderboard', {
       params,
       responseType: 'blob',

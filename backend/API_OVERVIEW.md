@@ -5,6 +5,11 @@
 - **认证方式**: JWT Bearer Token
 - **文档**: 访问 `http://localhost:8000/docs` 查看 Swagger UI
 
+### 文档时效性（重要）
+
+- **以 OpenAPI 为准**：`uvicorn` 启动后 `http://localhost:8000/docs` 中的路径、Query 参数与请求体为最新实现。
+- 本文后半部分「未实现」清单**可能已过期**；Organizer 分配、进度、`GET /leaderboard`（必参 `track`）、`GET /export/evaluations`、`GET /export/leaderboard` 等已集中在 `app/api/organizer/`。更完整的进度表见仓库根目录 `STATUS_AND_PROGRESS.md`。
+
 ---
 
 ## 1. 认证 API (`/api/auth`)

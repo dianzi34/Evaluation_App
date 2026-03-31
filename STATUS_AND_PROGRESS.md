@@ -56,10 +56,10 @@
 | Organizer | `POST /api/organizer/assignments/confirm` | 确认分配 |
 | Organizer | `GET /api/organizer/assignments/stats` | 分配统计 |
 | Organizer | `GET /api/organizer/progress` | 进度（红/黄/绿，仅已提交） |
-| Organizer | `GET /api/organizer/leaderboard` | 排行榜（60% 外+40% 学，completed/in_progress） |
+| Organizer | `GET /api/organizer/leaderboard?track=research` 或 `discovery_seeds` | 双榜：资格来自 `event_settings.min_*`；先 eligible 再分数 |
 | Organizer | `GET/PATCH /api/organizer/settings/evaluation-window` | 评分窗口开关 |
 | Organizer | `GET /api/organizer/export/evaluations` | 导出评价 CSV |
-| Organizer | `GET /api/organizer/export/leaderboard` | 导出排行榜 CSV |
+| Organizer | `GET /api/organizer/export/leaderboard?track=...` | 导出排行榜 CSV（与 JSON 同序同公式） |
 
 ### 2.1.1 新增待实现的 API（现场签到新流程，Week 9）
 

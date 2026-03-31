@@ -1,10 +1,18 @@
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, field_validator
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import create_access_token
 from app.models.user import User
+from app.models.poster import Poster
+from app.models.event_setting import EventSetting
+from app.services.prd_allocation import (
+    phase1_assign_for_judge,
+    sync_computed_activity_fields,
+    try_assign_gap_for_late_checkin,
+)
+from app.utils.pool_account import parse_pool_account_number
 
 router = APIRouter()
 
@@ -31,6 +39,7 @@ def checkin(request: CheckinRequest, db: Session = Depends(get_db)):
             User.account_status == "available",
             User.judge_type == request.judge_type,
         )
+        .order_by(User.account_number.asc().nulls_last(), User.id.asc())
         .with_for_update()
         .first()
     )
@@ -41,9 +50,27 @@ def checkin(request: CheckinRequest, db: Session = Depends(get_db)):
         )
 
     user.account_status = "assigned"
+    if user.account_number is None:
+        user.account_number = parse_pool_account_number(user.email)
     user.checkin_phone = request.phone
     user.token_version = (user.token_version or 0) + 1
     user.is_available_for_event = True
+    user.checkin_at = datetime.now(timezone.utc)
+
+    es = db.query(EventSetting).filter(EventSetting.id == 1).first()
+    if es is None:
+        es = EventSetting(id=1, evaluation_open=True)
+        db.add(es)
+        db.flush()
+
+    total_posters = db.query(Poster).count()
+    if es.initial_tasks_external is None or es.initial_tasks_student is None:
+        sync_computed_activity_fields(es, total_posters)
+
+    phase1_assign_for_judge(db, user, es)
+    if es.phase2_triggered_at is not None:
+        try_assign_gap_for_late_checkin(db, user, es)
+
     db.commit()
     db.refresh(user)
 

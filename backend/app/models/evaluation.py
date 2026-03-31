@@ -21,7 +21,10 @@ class Evaluation(Base):
     criteria_details = Column(JSON, nullable=True)
     
     comments = Column(String, nullable=True)
-    submitted_at = Column(DateTime(timezone=True), nullable=True)  # null = draft, not null = submitted
+    submitted_at = Column(DateTime(timezone=True), nullable=True)  # null = draft; kept in sync with last_submitted_at
+    submission_version = Column(Integer, nullable=False, default=0)  # 0=draft; 1=first submit; +1 per resubmit
+    first_submitted_at = Column(DateTime(timezone=True), nullable=True)
+    last_submitted_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(
         DateTime(timezone=True),

@@ -1,11 +1,20 @@
-from pydantic import BaseModel
 from datetime import datetime
+
+from pydantic import BaseModel, Field
+
+from app.models.poster import LeaderboardTrack
 
 
 class PosterBase(BaseModel):
     title: str
     category: str
     student_name: str
+    leaderboard_track: LeaderboardTrack = Field(
+        default=LeaderboardTrack.RESEARCH,
+        description="research vs discovery_seeds (Discovery + Seeds awards)",
+    )
+    external_slots: int = Field(default=3, ge=1)
+    student_slots: int = Field(default=2, ge=1)
 
 
 class PosterCreate(PosterBase):
@@ -16,6 +25,9 @@ class PosterUpdate(BaseModel):
     title: str | None = None
     category: str | None = None
     student_name: str | None = None
+    leaderboard_track: LeaderboardTrack | None = None
+    external_slots: int | None = Field(default=None, ge=1)
+    student_slots: int | None = Field(default=None, ge=1)
 
 
 class Poster(PosterBase):

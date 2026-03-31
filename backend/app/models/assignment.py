@@ -10,6 +10,7 @@ class Assignment(Base):
     id = Column(Integer, primary_key=True, index=True)
     poster_id = Column(Integer, ForeignKey("posters.id"), nullable=False)
     judge_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    slot_type = Column(String(20), nullable=False)  # external | student (must match judge pool)
     is_confirmed = Column(Boolean, default=False)
     assignment_type = Column(String, nullable=True)  # 'auto' or 'manual' - to track how it was assigned
     created_at = Column(DateTime(timezone=True), server_default=func.now())

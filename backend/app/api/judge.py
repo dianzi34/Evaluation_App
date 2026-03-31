@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from typing import List
 from app.core.database import get_db
@@ -10,7 +10,9 @@ from app.models.poster import Poster
 from app.models.evaluation import Evaluation
 from app.models.assignment import Assignment
 from app.models.event_setting import EventSetting
+from app.models.in_app_message import InAppMessage, MessageReceipt
 from app.schemas.poster import Poster as PosterSchema
+from app.schemas.in_app_message import JudgeMessageItem
 from app.schemas.evaluation import Evaluation as EvaluationSchema, EvaluationCreate
 from pydantic import BaseModel
 
@@ -64,6 +66,9 @@ def checkin(
     current_user: User = Depends(get_current_judge), db: Session = Depends(get_db)
 ):
     """Mark current judge as checked in for the event. Only checked-in judges are included in auto-assignment."""
+    now = _utcnow()
+    if current_user.checkin_at is None:
+        current_user.checkin_at = now
     current_user.is_available_for_event = True
     db.commit()
     return {"message": "Checked in successfully", "is_available_for_event": True}
@@ -127,6 +132,103 @@ def get_evaluation(
     return evaluation
 
 
+@router.get("/messages/unread-count")
+def get_messages_unread_count(
+    current_user: User = Depends(get_current_judge),
+    db: Session = Depends(get_db),
+):
+    n = (
+        db.query(MessageReceipt)
+        .filter(
+            MessageReceipt.user_id == current_user.id,
+            MessageReceipt.is_read.is_(False),
+        )
+        .count()
+    )
+    return {"count": n}
+
+
+@router.get("/messages", response_model=List[JudgeMessageItem])
+def list_my_messages(
+    unread_only: bool = Query(False),
+    current_user: User = Depends(get_current_judge),
+    db: Session = Depends(get_db),
+):
+    q = (
+        db.query(MessageReceipt, InAppMessage)
+        .join(InAppMessage, MessageReceipt.message_id == InAppMessage.id)
+        .filter(MessageReceipt.user_id == current_user.id)
+        .order_by(InAppMessage.id.desc())
+    )
+    if unread_only:
+        q = q.filter(MessageReceipt.is_read.is_(False))
+    rows = q.all()
+    out: List[JudgeMessageItem] = []
+    for rec, msg in rows:
+        out.append(
+            JudgeMessageItem(
+                receipt_id=rec.id,
+                message_id=msg.id,
+                title=msg.title,
+                content=msg.content,
+                priority=msg.priority,
+                is_read=bool(rec.is_read),
+                is_acknowledged=bool(rec.is_acknowledged),
+                created_at=msg.created_at,
+            )
+        )
+    return out
+
+
+@router.post("/messages/{receipt_id}/read")
+def mark_message_read(
+    receipt_id: int,
+    current_user: User = Depends(get_current_judge),
+    db: Session = Depends(get_db),
+):
+    rec = (
+        db.query(MessageReceipt)
+        .filter(
+            MessageReceipt.id == receipt_id,
+            MessageReceipt.user_id == current_user.id,
+        )
+        .first()
+    )
+    if not rec:
+        raise HTTPException(status_code=404, detail="Receipt not found")
+    now = _utcnow()
+    rec.is_read = True
+    rec.read_at = now
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/messages/{receipt_id}/ack")
+def mark_message_ack(
+    receipt_id: int,
+    current_user: User = Depends(get_current_judge),
+    db: Session = Depends(get_db),
+):
+    rec = (
+        db.query(MessageReceipt)
+        .filter(
+            MessageReceipt.id == receipt_id,
+            MessageReceipt.user_id == current_user.id,
+        )
+        .first()
+    )
+    if not rec:
+        raise HTTPException(status_code=404, detail="Receipt not found")
+    now = _utcnow()
+    rec.is_acknowledged = True
+    rec.acknowledged_at = now
+    rec.is_read = True
+    if rec.read_at is None:
+        rec.read_at = now
+    db.commit()
+    return {"ok": True}
+
+
 def _is_evaluation_open(db: Session) -> bool:
     row = db.query(EventSetting).filter(EventSetting.id == 1).first()
     return row.evaluation_open if row else True
@@ -178,6 +280,7 @@ def save_draft(
             criteria2=evaluation_data.criteria2,
             criteria3=evaluation_data.criteria3,
             comments=evaluation_data.comments,
+            submission_version=0,
             updated_at=now,
         )
         db.add(evaluation)
@@ -210,7 +313,7 @@ def submit_evaluation(
             detail="Poster not assigned to this judge",
         )
 
-    # Get or create evaluation (resubmit allowed: update and refresh submitted_at)
+    # Get or create evaluation (resubmit: only last_submitted_at + version++; first submit sets first/last)
     evaluation = (
         db.query(Evaluation)
         .filter(Evaluation.poster_id == poster_id, Evaluation.judge_id == current_user.id)
@@ -218,13 +321,21 @@ def submit_evaluation(
     )
 
     now = _utcnow()
+    is_first_submit = True
     if evaluation:
+        is_first_submit = evaluation.first_submitted_at is None
         evaluation.criteria1 = evaluation_data.criteria1
         evaluation.criteria2 = evaluation_data.criteria2
         evaluation.criteria3 = evaluation_data.criteria3
         evaluation.comments = evaluation_data.comments
         evaluation.submitted_at = now
+        evaluation.last_submitted_at = now
         evaluation.updated_at = now
+        if is_first_submit:
+            evaluation.first_submitted_at = now
+            evaluation.submission_version = 1
+        else:
+            evaluation.submission_version = (evaluation.submission_version or 0) + 1
     else:
         evaluation = Evaluation(
             poster_id=poster_id,
@@ -234,11 +345,24 @@ def submit_evaluation(
             criteria3=evaluation_data.criteria3,
             comments=evaluation_data.comments,
             submitted_at=now,
+            first_submitted_at=now,
+            last_submitted_at=now,
+            submission_version=1,
             updated_at=now,
         )
         db.add(evaluation)
 
     db.commit()
     db.refresh(evaluation)
+
+    # PRD: after first successful submit per poster, try to assign one gap task (shared with Phase B).
+    if is_first_submit:
+        es = db.query(EventSetting).filter(EventSetting.id == 1).first()
+        if es is not None and es.phase2_triggered_at is not None:
+            from app.services.prd_allocation import try_assign_one_gap_after_submit
+
+            if try_assign_one_gap_after_submit(db, current_user, es):
+                db.commit()
+
     return evaluation
 

@@ -16,7 +16,7 @@ class ProgressItem(BaseModel):
 
 
 class LeaderboardItem(BaseModel):
-    """GET /organizer/leaderboard 单条返回项"""
+    """GET /organizer/leaderboard 单条返回项（按 track 筛选；资格来自 event_settings.min_*）"""
     rank: int
     poster_id: int
     title: str
@@ -26,6 +26,7 @@ class LeaderboardItem(BaseModel):
     external_avg_score: float
     student_avg_score: float
     evaluation_count: int
+    is_eligible: bool
     status: Literal["completed", "in_progress"]
 
     class Config:

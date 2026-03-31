@@ -39,6 +39,7 @@ class User(UserBase):
     is_available_for_event: bool = False
     token_version: int = 0
     checkin_phone: str | None = None
+    account_number: int | None = None
     created_at: datetime | None = None
 
     class Config:
