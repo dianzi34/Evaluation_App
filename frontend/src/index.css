@@ -272,3 +272,23 @@ ion-button[fill='clear'][disabled] {
   --color: var(--hci-button-red-disabled);
 }
 
+/* Poster fair assignment simulator / future live coverage dashboard */
+.hci-poster-fair-dashboard {
+  --font-sans: var(--hci-ui-font);
+  --color-background-primary: #ffffff;
+  --color-background-secondary: #f4f4f5;
+  --color-background-tertiary: #e4e4e7;
+  --color-border-secondary: #d4d4d8;
+  --color-border-tertiary: #e4e4e7;
+  --color-text-primary: #18181b;
+  --color-text-secondary: #52525b;
+  --color-text-tertiary: #a1a1aa;
+}
+
+.hci-organizer-coverage-wrap ion-content {
+  --padding-start: 0;
+  --padding-end: 0;
+  --padding-top: 0;
+  --padding-bottom: 0;
+}
+
