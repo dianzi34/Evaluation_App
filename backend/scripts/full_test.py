@@ -241,7 +241,7 @@ def main():
     print()
 
     print("========== 19. GET leaderboard ==========")
-    code, leaderboard = req("GET", "/api/organizer/leaderboard", None, org_token)
+    code, leaderboard = req("GET", "/api/organizer/leaderboard?track=research", None, org_token)
     if code != 200:
         print("FAIL:", code, leaderboard)
         failed.append("GET leaderboard")

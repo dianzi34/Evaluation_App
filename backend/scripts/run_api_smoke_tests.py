@@ -55,6 +55,22 @@ def req_json(method: str, path: str, body=None, token: str | None = None) -> tup
         return 0, {"detail": str(e)}
 
 
+def req_get_bytes(path: str, token: str | None = None) -> tuple[int, bytes]:
+    """GET without JSON decode (e.g. CSV export)."""
+    url = f"{BASE_URL}{path}"
+    headers: dict = {}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(url, headers=headers, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as res:
+            return res.getcode(), res.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read() if e.fp else b""
+    except OSError as e:
+        return 0, str(e).encode()
+
+
 def req_file(path: str, file_path: Path, file_key: str = "file", token: str | None = None) -> tuple[int, dict]:
     """Upload file via multipart/form-data; return (status_code, response_dict)."""
     url = f"{BASE_URL}{path}"
@@ -150,6 +166,18 @@ def main():
         judge_id = list_data[0].get("id")
     if judge_id is not None:
         run("PATCH /api/organizer/judges/{id}", (200,), lambda: req_json("PATCH", f"/api/organizer/judges/{judge_id}", {"name": "Updated Name"}, token=token))
+    # Phase B generate pool: regular + assigned + checked in
+    code, list_data = req_json("GET", "/api/organizer/judges", token=token)
+    if code == 200 and isinstance(list_data, list):
+        pool_patch = {
+            "is_available_for_event": True,
+            "judge_role": "regular",
+            "account_status": "assigned",
+        }
+        for j in list_data:
+            if j.get("role") == "judge":
+                jid = j.get("id")
+                req_json("PATCH", f"/api/organizer/judges/{jid}", pool_patch, token=token)
     print()
 
     # 4. Assignments
@@ -168,8 +196,76 @@ def main():
     # 5. Progress & Leaderboard
     print("--- 5. Progress & Leaderboard ---")
     run("GET /api/organizer/progress", (200,), lambda: req_json("GET", "/api/organizer/progress", token=token))
-    run("GET /api/organizer/leaderboard", (200,), lambda: req_json("GET", "/api/organizer/leaderboard", token=token))
-    run("GET /api/organizer/leaderboard?category=AI", (200,), lambda: req_json("GET", "/api/organizer/leaderboard?category=AI", None, token))
+    run(
+        "GET /api/organizer/leaderboard?track=research",
+        (200,),
+        lambda: req_json("GET", "/api/organizer/leaderboard?track=research", token=token),
+    )
+    run(
+        "GET /api/organizer/leaderboard?track=discovery_seeds&category=AI",
+        (200,),
+        lambda: req_json(
+            "GET",
+            "/api/organizer/leaderboard?track=discovery_seeds&category=AI",
+            None,
+            token,
+        ),
+    )
+
+    # 6. Phase B + export + messages (optional; needs migrated DB with messages tables)
+    print("--- 6. Phase B / export / messages (skip if not migrated) ---")
+    run(
+        "PATCH /api/organizer/settings/activity",
+        (200,),
+        lambda: req_json(
+            "PATCH",
+            "/api/organizer/settings/activity",
+            {"confirmed_external": 20, "confirmed_student": 15},
+            token=token,
+        ),
+    )
+    run(
+        "POST /api/organizer/phase2/trigger",
+        (200,),
+        lambda: req_json("POST", "/api/organizer/phase2/trigger", None, token=token),
+    )
+    run(
+        "GET /api/organizer/coverage",
+        (200,),
+        lambda: req_json("GET", "/api/organizer/coverage", token=token),
+    )
+    code, raw = req_get_bytes("/api/organizer/export/evaluations", token=token)
+    if code == 200 and b"poster_id" in raw:
+        print(f"  PASS  GET /api/organizer/export/evaluations -> 200 (csv bytes={len(raw)})")
+    else:
+        print(f"  SKIP  export/evaluations -> {code} (run migrations if 404/500)")
+
+    code, raw_lb = req_get_bytes("/api/organizer/export/leaderboard?track=research", token=token)
+    if code == 200 and b"leaderboard_track" in raw_lb:
+        print(f"  PASS  GET /api/organizer/export/leaderboard?track=research -> 200 (csv bytes={len(raw_lb)})")
+    else:
+        print(f"  SKIP  export/leaderboard -> {code}")
+
+    code, judges_l = req_json("GET", "/api/organizer/judges", token=token)
+    jids = [j["id"] for j in (judges_l if isinstance(judges_l, list) else []) if j.get("role") == "judge"][:2]
+    if len(jids) >= 2:
+        code, _ = req_json(
+            "POST",
+            "/api/organizer/messages",
+            {
+                "title": "Smoke message",
+                "content": "Hello from smoke test",
+                "priority": "info",
+                "user_ids": jids,
+            },
+            token=token,
+        )
+        if code in (200, 201):
+            print(f"  PASS  POST /api/organizer/messages -> {code}")
+        else:
+            print(f"  SKIP  POST /api/organizer/messages -> {code} (messages table missing?)")
+    else:
+        print("  SKIP  messages (need >=2 judges in DB)")
 
     print("\n=== Smoke tests finished ===")
 

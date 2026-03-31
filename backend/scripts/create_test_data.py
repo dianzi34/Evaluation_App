@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.core.database import SessionLocal
 import bcrypt
 from app.models.user import User, UserRole, JudgeType
-from app.models.poster import Poster, PosterCategory
+from app.models.poster import Poster, PosterCategory, LeaderboardTrack
 from app.models.assignment import Assignment
 from app.models.evaluation import Evaluation
 
@@ -111,10 +111,13 @@ def create_posters(db: Session):
     ]
     
     poster_objects = []
-    for poster_data in posters_data:
+    # Alternate tracks: 3 research, 3 discovery_seeds
+    tracks = [LeaderboardTrack.RESEARCH] * 3 + [LeaderboardTrack.DISCOVERY_SEEDS] * 3
+    for i, poster_data in enumerate(posters_data):
         poster = Poster(
             title=poster_data["title"],
             category=poster_data["category"],
+            leaderboard_track=tracks[i],
             student_name=poster_data["student_name"],
             qr_code=None,  # Optional for now
         )
@@ -152,11 +155,13 @@ def create_assignments(db: Session, judges: list, posters: list):
     for judge_email in group1_judges:
         if judge_email in judge_dict:
             judge = judge_dict[judge_email]
+            slot = "external" if "External" in judge_email else "student"
             for poster_idx in [0, 1, 2]:  # poster1,2,3
                 if poster_idx < len(posters):
                     assignment = Assignment(
                         poster_id=posters[poster_idx].id,
                         judge_id=judge.id,
+                        slot_type=slot,
                         is_confirmed=True,
                         assignment_type="manual",
                     )
@@ -175,11 +180,13 @@ def create_assignments(db: Session, judges: list, posters: list):
     for judge_email in group2_judges:
         if judge_email in judge_dict:
             judge = judge_dict[judge_email]
+            slot = "external" if "External" in judge_email else "student"
             for poster_idx in [3, 4, 5]:  # poster4,5,6
                 if poster_idx < len(posters):
                     assignment = Assignment(
                         poster_id=posters[poster_idx].id,
                         judge_id=judge.id,
+                        slot_type=slot,
                         is_confirmed=True,
                         assignment_type="manual",
                     )

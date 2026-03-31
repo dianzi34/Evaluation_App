@@ -17,7 +17,7 @@ import {
 } from '@ionic/react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { organizerApi } from '../../api/organizer';
+import { organizerApi, type LeaderboardTrackParam } from '../../api/organizer';
 import { BackButton } from '../../components/navigation/BackButton';
 import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 
@@ -32,13 +32,19 @@ const CATEGORIES = [
   'Other',
 ];
 
+const TRACKS: { value: LeaderboardTrackParam; label: string }[] = [
+  { value: 'research', label: 'Research (Type 1)' },
+  { value: 'discovery_seeds', label: 'Discovery + Seeds' },
+];
+
 export const OrganizerLeaderboard: React.FC = () => {
+  const [trackFilter, setTrackFilter] = useState<LeaderboardTrackParam>('research');
   const [categoryFilter, setCategoryFilter] = useState<string>('');
 
-  // Fetch leaderboard with category filter
   const { data: leaderboard, isLoading } = useQuery({
-    queryKey: ['leaderboard', categoryFilter],
-    queryFn: () => organizerApi.getLeaderboard(categoryFilter || undefined),
+    queryKey: ['leaderboard', trackFilter, categoryFilter],
+    queryFn: () =>
+      organizerApi.getLeaderboard(trackFilter, categoryFilter || undefined),
   });
 
   const getRankIcon = (rank: number) => {
@@ -58,7 +64,20 @@ export const OrganizerLeaderboard: React.FC = () => {
         </IonToolbar>
       </IonHeader>
       <IonContent className="ion-padding">
-        {/* Category Filter */}
+        <IonItem>
+          <IonLabel>Award track</IonLabel>
+          <IonSelect
+            value={trackFilter}
+            onIonChange={(e) => setTrackFilter(e.detail.value as LeaderboardTrackParam)}
+          >
+            {TRACKS.map((t) => (
+              <IonSelectOption key={t.value} value={t.value}>
+                {t.label}
+              </IonSelectOption>
+            ))}
+          </IonSelect>
+        </IonItem>
+
         <IonItem>
           <IonLabel>Filter by Category</IonLabel>
           <IonSelect
@@ -88,7 +107,12 @@ export const OrganizerLeaderboard: React.FC = () => {
                       <span className="text-2xl font-bold">{getRankIcon(entry.rank)}</span>
                       <IonCardTitle className="hci-poster-title">{entry.title}</IonCardTitle>
                     </div>
-                    <IonBadge color="primary">{entry.overall_score.toFixed(2)}</IonBadge>
+                    <div className="flex items-center gap-2">
+                      {!entry.is_eligible && (
+                        <IonBadge color="medium">Not eligible</IonBadge>
+                      )}
+                      <IonBadge color="primary">{entry.overall_score.toFixed(2)}</IonBadge>
+                    </div>
                   </div>
                 </IonCardHeader>
                 <IonCardContent>

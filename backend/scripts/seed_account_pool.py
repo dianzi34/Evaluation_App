@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 import bcrypt
 from app.core.database import SessionLocal
 from app.models.user import User, UserRole
+from app.utils.pool_account import parse_pool_account_number
 
 DEFAULT_PASSWORD = "1234"
 
@@ -66,6 +67,7 @@ def seed_pool():
                 judge_role="regular",
                 account_status="available",
                 token_version=0,
+                account_number=parse_pool_account_number(acc["email"]),
             )
             db.add(user)
             created += 1

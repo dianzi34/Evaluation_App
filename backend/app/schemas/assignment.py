@@ -8,6 +8,7 @@ class PosterSummary(BaseModel):
     title: str
     category: str
     student_name: str
+    leaderboard_track: str = "research"
 
     class Config:
         from_attributes = True
@@ -29,6 +30,7 @@ class AssignmentWithDetails(BaseModel):
     id: int
     poster_id: int
     judge_id: int
+    slot_type: str
     is_confirmed: bool
     assignment_type: str | None
     poster: PosterSummary
@@ -49,6 +51,7 @@ class AssignmentResponse(BaseModel):
     id: int
     poster_id: int
     judge_id: int
+    slot_type: str
     is_confirmed: bool
     assignment_type: str | None
     created_at: datetime | None = None

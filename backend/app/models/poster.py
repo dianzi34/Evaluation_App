@@ -17,12 +17,25 @@ class PosterCategory(str, enum.Enum):
     OTHER = "Other"
 
 
+class LeaderboardTrack(str, enum.Enum):
+    """Award track (PRD): research vs discovery_seeds (Discovery + Seeds prizes)."""
+    RESEARCH = "research"
+    DISCOVERY_SEEDS = "discovery_seeds"
+
+
 class Poster(Base):
     __tablename__ = "posters"
 
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String, nullable=False)
     category = Column(Enum(PosterCategory, values_callable=lambda x: [e.value for e in x]), nullable=False)
+    leaderboard_track = Column(
+        Enum(LeaderboardTrack, values_callable=lambda x: [e.value for e in x], native_enum=False),
+        nullable=False,
+        default=LeaderboardTrack.RESEARCH,
+    )
+    external_slots = Column(Integer, nullable=False, default=3)
+    student_slots = Column(Integer, nullable=False, default=2)
     student_name = Column(String, nullable=False)
     qr_code = Column(String, unique=True, nullable=True)  # Optional for now
     created_at = Column(DateTime(timezone=True), server_default=func.now())
