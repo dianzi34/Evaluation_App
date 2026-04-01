@@ -73,5 +73,5 @@ def get_leaderboard(
     current_user: User = Depends(get_current_organizer),
     db: Session = Depends(get_db),
 ):
-    """排行榜：按 track 筛选海报；资格=已提交 external/student 数 ≥ event_settings.min_*；排序先 eligible 再 final_score。"""
+    """排行榜：按 track 筛选；Research 与 Discovery+Seeds 单评委加权不同；总分均为 70% external + 30% student；仅按总分降序；资格与评委数见字段。"""
     return build_leaderboard_items(db, track, category)

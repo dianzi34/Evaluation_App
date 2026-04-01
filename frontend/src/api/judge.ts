@@ -15,13 +15,18 @@ export interface Evaluation {
   poster_id: number;
   judge_id: number;
   criteria1: number;
-  criteria2: number;
+  criteria2: number | null;
   criteria3: number;
   comments?: string;
   submitted_at: string | null;
   created_at: string;
   /** May be null for older DB rows created before `updated_at` was set on insert */
   updated_at: string | null;
+}
+
+/** Response from POST .../submit (includes optional Phase2 gap assignment). */
+export interface EvaluationSubmitResult extends Evaluation {
+  gap_assigned_poster_id?: number | null;
 }
 
 export interface EvaluationRequest {
@@ -86,8 +91,11 @@ export const judgeApi = {
     await apiClient.post(`/judge/evaluations/${posterId}/draft`, criteria);
   },
 
-  submitEvaluation: async (posterId: number, evaluation: EvaluationRequest): Promise<Evaluation> => {
-    const response = await apiClient.post<Evaluation>(
+  submitEvaluation: async (
+    posterId: number,
+    evaluation: EvaluationRequest
+  ): Promise<EvaluationSubmitResult> => {
+    const response = await apiClient.post<EvaluationSubmitResult>(
       `/judge/evaluations/${posterId}/submit`,
       evaluation
     );

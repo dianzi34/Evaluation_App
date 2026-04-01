@@ -1,6 +1,6 @@
 from pydantic import BaseModel, field_validator
 from datetime import datetime
-from app.models.user import UserRole, JudgeType, JudgeRole, AccountStatus
+from app.models.user import UserRole, JudgeType, JudgeRole
 
 
 def _is_email_like(v: str) -> bool:

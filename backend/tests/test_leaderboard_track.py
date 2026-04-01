@@ -8,7 +8,7 @@ from tests.conftest import hash_password, seed_minimal_event
 
 from app.models.evaluation import Evaluation
 from app.models.event_setting import EventSetting
-from app.models.poster import Poster
+from app.models.poster import LeaderboardTrack, Poster
 from app.models.user import User, UserRole, JudgeType
 
 
@@ -90,7 +90,7 @@ def test_leaderboard_requires_track(client, db_session):
     assert r.status_code == 422
 
 
-def test_leaderboard_research_sorts_eligible_first(client, db_session):
+def test_leaderboard_research_sorted_by_overall_score_desc(client, db_session):
     _seed_two_posters_two_evals(db_session, min_e=2, min_s=2)
     ro = client.post(
         "/api/auth/login",
@@ -101,9 +101,9 @@ def test_leaderboard_research_sorts_eligible_first(client, db_session):
     assert r.status_code == 200
     rows = r.json()
     assert len(rows) == 2
-    assert rows[0]["is_eligible"] is True
-    assert rows[1]["is_eligible"] is False
-    assert rows[0]["overall_score"] >= rows[1]["overall_score"]
+    scores = [row["overall_score"] for row in rows]
+    assert scores == sorted(scores, reverse=True)
+    assert all("evaluation_count" in row for row in rows)
 
 
 def test_leaderboard_discovery_seeds_empty_when_only_research_posters(client, db_session):
@@ -116,6 +116,51 @@ def test_leaderboard_discovery_seeds_empty_when_only_research_posters(client, db
     r = client.get("/api/organizer/leaderboard?track=discovery_seeds", headers=h)
     assert r.status_code == 200
     assert r.json() == []
+
+
+def test_discovery_seeds_formula_uses_half_c1_c3(client, db_session):
+    """Discovery: 50% C1 + 50% C3; high C2 must not raise score."""
+    seed_minimal_event(db_session)
+    poster = db_session.query(Poster).order_by(Poster.id).first()
+    poster.leaderboard_track = LeaderboardTrack.DISCOVERY_SEEDS
+    judge = User(
+        email="extd@t.com",
+        name="D",
+        hashed_password=hash_password(),
+        role=UserRole.JUDGE,
+        judge_type=JudgeType.EXTERNAL,
+        is_active=True,
+    )
+    db_session.add(judge)
+    db_session.commit()
+    now = datetime.now(timezone.utc)
+    db_session.add(
+        Evaluation(
+            poster_id=poster.id,
+            judge_id=judge.id,
+            criteria1=2,
+            criteria2=5,
+            criteria3=2,
+            comments="x",
+            submitted_at=now,
+            first_submitted_at=now,
+            last_submitted_at=now,
+            submission_version=1,
+        )
+    )
+    db_session.commit()
+    ro = client.post(
+        "/api/auth/login",
+        json={"email": "organizer@example.com", "password": "1234"},
+    )
+    h = {"Authorization": f"Bearer {ro.json()['access_token']}"}
+    r = client.get("/api/organizer/leaderboard?track=discovery_seeds", headers=h)
+    assert r.status_code == 200
+    rows = r.json()
+    assert len(rows) == 1
+    # 0.5*2 + 0.5*2 = 2.0 external avg; no students -> 2.0 * 0.7 = 1.4
+    assert abs(rows[0]["overall_score"] - 1.4) < 1e-6
+    assert rows[0]["evaluation_count"] == 1
 
 
 def test_export_leaderboard_csv_matches_json(client, db_session):

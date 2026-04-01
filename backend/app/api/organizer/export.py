@@ -56,7 +56,7 @@ def export_evaluations_csv(
                 j.email if j else "",
                 j.judge_type.value if j and j.judge_type else "",
                 ev.criteria1,
-                ev.criteria2,
+                ev.criteria2 if ev.criteria2 is not None else "",
                 ev.criteria3,
                 (ev.comments or "").replace("\n", " ").strip(),
                 ev.submitted_at.isoformat() if ev.submitted_at else "",

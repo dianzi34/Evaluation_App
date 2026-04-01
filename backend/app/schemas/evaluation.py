@@ -1,14 +1,30 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from datetime import datetime
 from typing import Optional, Dict, Any
 
 
 class EvaluationBase(BaseModel):
     criteria1: int  # 1-5 scale: Significance & Innovation
-    criteria2: int  # 1-5 scale: Execution & Rigor
+    criteria2: Optional[int] = None  # Execution & Rigor — required only for Research track posters
     criteria3: int  # 1-5 scale: Presentation & Collaboration
     criteria_details: Optional[Dict[str, Any]] = None  # Detailed notes/justifications
     comments: Optional[str] = None
+
+    @field_validator("criteria1", "criteria3")
+    @classmethod
+    def _v_c13(cls, v: int) -> int:
+        if not 1 <= v <= 5:
+            raise ValueError("criteria must be between 1 and 5")
+        return v
+
+    @field_validator("criteria2")
+    @classmethod
+    def _v_c2(cls, v: Optional[int]) -> Optional[int]:
+        if v is None:
+            return None
+        if not 1 <= v <= 5:
+            raise ValueError("criteria must be between 1 and 5")
+        return v
 
 
 class EvaluationCreate(EvaluationBase):
@@ -33,4 +49,10 @@ class Evaluation(EvaluationBase):
 
     class Config:
         from_attributes = True
+
+
+class EvaluationSubmitResponse(Evaluation):
+    """POST /judge/evaluations/{id}/submit: same as Evaluation plus optional Phase2 gap task."""
+
+    gap_assigned_poster_id: int | None = None
 

@@ -63,7 +63,6 @@ Key rules:
 - **Two login flows** (both active, neither removed):
   - Old: `POST /api/auth/login` with email + password
   - New (on-site): `POST /api/checkin` (no auth) → assigns pool account by `judge_type` + increments `token_version` → returns QR URL → judge scans → `GET /api/auth/qr-login?token=` validates `token_version` → returns access_token
-- Backup activation: `POST /api/organizer/judges/{id}/activate` sets `account_status='assigned'`, increments `token_version`, returns new QR URL; old QR auto-invalidated; backup enters manual assignment pool by its existing `judge_type`
 
 ### Frontend (`frontend/src/`)
 - `main.tsx` → `App.tsx` — Ionic + React Query bootstrap, hydration check for Zustand persist
@@ -74,19 +73,19 @@ Key rules:
 - `pages/auth/CheckinPage` — (new) name+phone+judge_type form, renders login QR on success
 - `pages/auth/QrLoginPage` — (new) reads `?token=` param, calls qr-login, redirects to judge dashboard
 - `pages/judge/` — `JudgeDashboard`, `JudgeEvaluation` (scoring form + offline cache), `JudgeReview` (read-only)
-- `pages/organizer/` — Dashboard, Posters, Judges (+ account_status column + activate backup button), Assignments, Progress (5s polling), Leaderboard
+- `pages/organizer/` — Dashboard, Posters, Judges (+ account_status column), Assignments, Progress (5s polling), Leaderboard
 
 ### Data Flow
 - Dev: Vite proxy `/api` → `http://localhost:8000`
 - Prod: `VITE_API_BASE_URL` env var
 - Authenticated requests: JWT attached via Axios interceptor; 401 → auto-logout
 - Public requests (`/api/checkin`, `/api/auth/qr-login`): use plain `axios` or a separate client without the Bearer interceptor
-- Scoring: per-judge weighted score = C1×30% + C2×40% + C3×30%; poster score = external avg×60% + student avg×40%
+- Scoring: poster score = external avg×70% + student avg×30% (both tracks). Research per-judge = C1×30% + C2×40% + C3×30%; Discovery+Seeds per-judge = C1×50% + C3×50% (C2 excluded from weighting)
 - Offline (PWA): draft scores cached in IndexedDB; auto-sync on reconnect; skip sync if evaluation window closed
 
 ### Database
 - PostgreSQL 15, port 5434 (Docker), managed via Alembic migrations
-- Key enums: `UserRole` (judge/organizer), `JudgeType` (external/student), `PosterCategory` (9 values), `JudgeRole` (regular/backup), `AccountStatus` (available/standby/assigned/disabled)
+- Key enums: `UserRole` (judge/organizer), `JudgeType` (external/student), `PosterCategory` (9 values), `JudgeRole` (regular/backup), `AccountStatus` (available/assigned)
 - Account pool: 60 pre-generated accounts — `externalJudge01-35@showcase.local` (35) + `studentJudge01-25@showcase.local` (25); initial state `account_status='available'`
 - **Pending migration**: `judge_role`, `account_status`, `token_version`, `checkin_phone` fields not yet in Alembic — run migration before using new check-in flow
 

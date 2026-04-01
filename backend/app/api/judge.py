@@ -6,14 +6,18 @@ from typing import List
 from app.core.database import get_db
 from app.api.dependencies import get_current_judge
 from app.models.user import User
-from app.models.poster import Poster
+from app.models.poster import LeaderboardTrack, Poster
 from app.models.evaluation import Evaluation
 from app.models.assignment import Assignment
 from app.models.event_setting import EventSetting
 from app.models.in_app_message import InAppMessage, MessageReceipt
 from app.schemas.poster import Poster as PosterSchema
 from app.schemas.in_app_message import JudgeMessageItem
-from app.schemas.evaluation import Evaluation as EvaluationSchema, EvaluationCreate
+from app.schemas.evaluation import (
+    Evaluation as EvaluationSchema,
+    EvaluationCreate,
+    EvaluationSubmitResponse,
+)
 from pydantic import BaseModel
 
 router = APIRouter()
@@ -21,6 +25,22 @@ router = APIRouter()
 
 def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _criteria_c1_c2_c3_for_poster(
+    poster: Poster,
+    data: EvaluationCreate,
+) -> tuple[int, int | None, int]:
+    """Discovery+Seeds: do not persist C2 (Execution). Research: C2 required."""
+    c1, c3 = data.criteria1, data.criteria3
+    if poster.leaderboard_track == LeaderboardTrack.DISCOVERY_SEEDS:
+        return (c1, None, c3)
+    if data.criteria2 is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="criteria2 is required for Research track posters",
+        )
+    return (c1, data.criteria2, c3)
 
 
 class JudgeMeResponse(BaseModel):
@@ -79,7 +99,8 @@ def get_tasks_summary(
     current_user: User = Depends(get_current_judge), db: Session = Depends(get_db)
 ):
     """Return assigned count, submitted count, and list of pending (not yet submitted) posters for the current judge."""
-    assignments = db.query(Assignment).filter(Assignment.judge_id == current_user.id).all()
+    assignments = db.query(Assignment).filter(
+        Assignment.judge_id == current_user.id).all()
     assigned_count = len(assignments)
     submitted_count = 0
     pending_items: List[PendingTaskItem] = []
@@ -98,7 +119,8 @@ def get_tasks_summary(
                     PendingTaskItem(
                         poster_id=poster.id,
                         title=poster.title,
-                        category=poster.category.value if hasattr(poster.category, "value") else str(poster.category),
+                        category=poster.category.value if hasattr(
+                            poster.category, "value") else str(poster.category),
                     )
                 )
     return TasksSummaryResponse(
@@ -112,7 +134,8 @@ def get_tasks_summary(
 def get_assigned_posters(
     current_user: User = Depends(get_current_judge), db: Session = Depends(get_db)
 ):
-    assignments = db.query(Assignment).filter(Assignment.judge_id == current_user.id).all()
+    assignments = db.query(Assignment).filter(
+        Assignment.judge_id == current_user.id).all()
     poster_ids = [assignment.poster_id for assignment in assignments]
     posters = db.query(Poster).filter(Poster.id.in_(poster_ids)).all()
     return posters
@@ -258,6 +281,11 @@ def save_draft(
             detail="Poster not assigned to this judge",
         )
 
+    poster = db.query(Poster).filter(Poster.id == poster_id).first()
+    if not poster:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Poster not found")
+    c1, c2, c3 = _criteria_c1_c2_c3_for_poster(poster, evaluation_data)
+
     # Check if evaluation already exists and is submitted
     existing = (
         db.query(Evaluation)
@@ -266,9 +294,9 @@ def save_draft(
     )
     # Create or update draft
     if existing:
-        existing.criteria1 = evaluation_data.criteria1
-        existing.criteria2 = evaluation_data.criteria2
-        existing.criteria3 = evaluation_data.criteria3
+        existing.criteria1 = c1
+        existing.criteria2 = c2
+        existing.criteria3 = c3
         existing.comments = evaluation_data.comments
         existing.updated_at = _utcnow()
     else:
@@ -276,9 +304,9 @@ def save_draft(
         evaluation = Evaluation(
             poster_id=poster_id,
             judge_id=current_user.id,
-            criteria1=evaluation_data.criteria1,
-            criteria2=evaluation_data.criteria2,
-            criteria3=evaluation_data.criteria3,
+            criteria1=c1,
+            criteria2=c2,
+            criteria3=c3,
             comments=evaluation_data.comments,
             submission_version=0,
             updated_at=now,
@@ -289,7 +317,7 @@ def save_draft(
     return {"message": "Draft saved"}
 
 
-@router.post("/evaluations/{poster_id}/submit", response_model=EvaluationSchema)
+@router.post("/evaluations/{poster_id}/submit", response_model=EvaluationSubmitResponse)
 def submit_evaluation(
     poster_id: int,
     evaluation_data: EvaluationCreate,
@@ -313,6 +341,11 @@ def submit_evaluation(
             detail="Poster not assigned to this judge",
         )
 
+    poster = db.query(Poster).filter(Poster.id == poster_id).first()
+    if not poster:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Poster not found")
+    c1, c2, c3 = _criteria_c1_c2_c3_for_poster(poster, evaluation_data)
+
     # Get or create evaluation (resubmit: only last_submitted_at + version++; first submit sets first/last)
     evaluation = (
         db.query(Evaluation)
@@ -324,9 +357,9 @@ def submit_evaluation(
     is_first_submit = True
     if evaluation:
         is_first_submit = evaluation.first_submitted_at is None
-        evaluation.criteria1 = evaluation_data.criteria1
-        evaluation.criteria2 = evaluation_data.criteria2
-        evaluation.criteria3 = evaluation_data.criteria3
+        evaluation.criteria1 = c1
+        evaluation.criteria2 = c2
+        evaluation.criteria3 = c3
         evaluation.comments = evaluation_data.comments
         evaluation.submitted_at = now
         evaluation.last_submitted_at = now
@@ -335,14 +368,15 @@ def submit_evaluation(
             evaluation.first_submitted_at = now
             evaluation.submission_version = 1
         else:
-            evaluation.submission_version = (evaluation.submission_version or 0) + 1
+            evaluation.submission_version = (
+                evaluation.submission_version or 0) + 1
     else:
         evaluation = Evaluation(
             poster_id=poster_id,
             judge_id=current_user.id,
-            criteria1=evaluation_data.criteria1,
-            criteria2=evaluation_data.criteria2,
-            criteria3=evaluation_data.criteria3,
+            criteria1=c1,
+            criteria2=c2,
+            criteria3=c3,
             comments=evaluation_data.comments,
             submitted_at=now,
             first_submitted_at=now,
@@ -355,14 +389,19 @@ def submit_evaluation(
     db.commit()
     db.refresh(evaluation)
 
+    gap_assigned_poster_id = None
     # PRD: after first successful submit per poster, try to assign one gap task (shared with Phase B).
     if is_first_submit:
         es = db.query(EventSetting).filter(EventSetting.id == 1).first()
         if es is not None and es.phase2_triggered_at is not None:
             from app.services.prd_allocation import try_assign_one_gap_after_submit
 
-            if try_assign_one_gap_after_submit(db, current_user, es):
+            gap_assigned_poster_id = try_assign_one_gap_after_submit(db, current_user, es)
+            if gap_assigned_poster_id is not None:
                 db.commit()
 
-    return evaluation
-
+    base = EvaluationSchema.model_validate(evaluation, from_attributes=True)
+    return EvaluationSubmitResponse(
+        **base.model_dump(),
+        gap_assigned_poster_id=gap_assigned_poster_id,
+    )
