@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, field_validator
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import create_access_token
@@ -32,12 +34,17 @@ class CheckinRequest(BaseModel):
 
 @router.post("/checkin")
 def checkin(request: CheckinRequest, db: Session = Depends(get_db)):
-    """公开签到端点：无需 Bearer token。从账号池分配可用账号，返回 QR login URL。"""
+    """公开签到：只从「池」领号（externalJudgeXX / studentJudgeXX），与是否应急无关。
+
+    槽位与算分都按 judge_type（external / student）分桶；应急与晚到共用同一池，池不够应加 seed，
+    而非在本接口混用 backup 账号。无池号时由管理员扩 seed 或手动建评委 + 手动分配。
+    """
     user = (
         db.query(User)
         .filter(
             User.account_status == "available",
             User.judge_type == request.judge_type,
+            or_(User.judge_role == "regular", User.judge_role.is_(None)),
         )
         .order_by(User.account_number.asc().nulls_last(), User.id.asc())
         .with_for_update()

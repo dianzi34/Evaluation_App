@@ -22,9 +22,7 @@ class JudgeRole(str, enum.Enum):
 
 class AccountStatus(str, enum.Enum):
     AVAILABLE = "available"
-    STANDBY = "standby"
     ASSIGNED = "assigned"
-    DISABLED = "disabled"
 
 
 class User(Base):

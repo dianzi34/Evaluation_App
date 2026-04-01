@@ -15,13 +15,6 @@ export interface Judge {
   created_at: string;
 }
 
-export interface ActivateJudgeResponse {
-  judge_id: number;
-  judge_type: string | null;
-  qr_url: string;
-  message: string;
-}
-
 export interface Poster {
   id: number;
   title: string;
@@ -35,6 +28,7 @@ export interface Assignment {
   id: number;
   poster_id: number;
   judge_id: number;
+  slot_type: 'external' | 'student';
   is_confirmed: boolean;
   assignment_type: 'auto' | 'manual';
   created_at: string;
@@ -55,6 +49,7 @@ export interface AssignmentStats {
 export interface ProgressStatus {
   poster_id: number;
   poster_title: string;
+  category: string;
   assigned_judges: number;
   submitted_count: number;
   status: 'red' | 'yellow' | 'green';
@@ -148,13 +143,6 @@ export const organizerApi = {
 
   deleteJudge: async (id: number): Promise<void> => {
     await apiClient.delete(`/organizer/judges/${id}`);
-  },
-
-  activateJudge: async (judgeId: number): Promise<ActivateJudgeResponse> => {
-    const response = await apiClient.post<ActivateJudgeResponse>(
-      `/organizer/judges/${judgeId}/activate`
-    );
-    return response.data;
   },
 
   uploadJudgesCSV: async (file: File): Promise<{

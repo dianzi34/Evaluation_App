@@ -53,7 +53,7 @@ export const JudgeEvaluation: React.FC = () => {
   useEffect(() => {
     if (existingEvaluation) {
       setCriteria1(existingEvaluation.criteria1);
-      setCriteria2(existingEvaluation.criteria2);
+      setCriteria2(existingEvaluation.criteria2 ?? 3);
       setCriteria3(existingEvaluation.criteria3);
       setComments(existingEvaluation.comments || '');
       return;
@@ -105,9 +105,17 @@ export const JudgeEvaluation: React.FC = () => {
         criteria3,
         comments,
       }),
-    onSuccess: () => {
+    onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['evaluation', posterId] });
       queryClient.invalidateQueries({ queryKey: ['judge-tasks-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['judge-posters'] });
+      if (data.gap_assigned_poster_id != null) {
+        present({
+          message: `New poster assigned (#${data.gap_assigned_poster_id}). Check your dashboard for the full list.`,
+          duration: 3500,
+          color: 'success',
+        });
+      }
       history.push(`/judge/review/${posterId}`);
     },
     onError: (err: any) => {
@@ -155,127 +163,127 @@ export const JudgeEvaluation: React.FC = () => {
   return (
     <>
       <IonPage>
-      <IonHeader>
-        <EventBrandToolbar />
-        <IonToolbar>
-          <IonButtons slot="start">
-            <IonBackButton defaultHref="/judge/dashboard" text="Back" />
-          </IonButtons>
-          <IonTitle className="ion-text-wrap">{posterHeadline}</IonTitle>
-        </IonToolbar>
-      </IonHeader>
-      <IonContent className="ion-padding">
-        <div className="space-y-6">
-          {poster && (
-            <div className="ion-margin-bottom">
-              <p className="ion-no-margin text-sm" style={{ opacity: 0.8 }}>
-                <strong>Category:</strong> {poster.category}
-              </p>
-              <p className="ion-no-margin ion-margin-top text-sm" style={{ opacity: 0.8 }}>
-                <strong>Student:</strong> {poster.student_name}
-              </p>
-            </div>
-          )}
-          {assignedPosters && !poster && (
-            <p className="ion-margin-bottom text-sm" style={{ color: 'var(--ion-color-warning)' }}>
-              This poster is not in your assigned list. If you opened an old link, go back to the
-              dashboard.
-            </p>
-          )}
-          <IonCard className="hci-judge-eval-guide ion-margin-bottom">
-            <IonCardContent>
-              <h2 className="ion-text-center ion-no-margin hci-judge-eval-guide-title">
-                <span className="block">Evaluation Guide</span>
-                <span className="block">for Judges</span>
-              </h2>
-              <p className="ion-text-center ion-no-margin ion-margin-top hci-judge-eval-guide-subtitle">
-                Check Before You Start
-              </p>
-              <div className="ion-text-center ion-margin-top">
-                <IonButton
-                  shape="round"
-                  className="hci-judge-eval-guide-check"
-                  onClick={() => setGuideModalOpen(true)}
-                >
-                  Check
-                </IonButton>
+        <IonHeader>
+          <EventBrandToolbar />
+          <IonToolbar>
+            <IonButtons slot="start">
+              <IonBackButton defaultHref="/judge/dashboard" text="Back" />
+            </IonButtons>
+            <IonTitle className="ion-text-wrap">{posterHeadline}</IonTitle>
+          </IonToolbar>
+        </IonHeader>
+        <IonContent className="ion-padding">
+          <div className="space-y-6">
+            {poster && (
+              <div className="ion-margin-bottom">
+                <p className="ion-no-margin text-sm" style={{ opacity: 0.8 }}>
+                  <strong>Category:</strong> {poster.category}
+                </p>
+                <p className="ion-no-margin ion-margin-top text-sm" style={{ opacity: 0.8 }}>
+                  <strong>Student:</strong> {poster.student_name}
+                </p>
               </div>
-            </IonCardContent>
-          </IonCard>
-          {/* Do not put IonRange inside IonItem with IonLabel — on web the item
+            )}
+            {assignedPosters && !poster && (
+              <p className="ion-margin-bottom text-sm" style={{ color: 'var(--ion-color-warning)' }}>
+                This poster is not in your assigned list. If you opened an old link, go back to the
+                dashboard.
+              </p>
+            )}
+            <IonCard className="hci-judge-eval-guide ion-margin-bottom">
+              <IonCardContent>
+                <h2 className="ion-text-center ion-no-margin hci-judge-eval-guide-title">
+                  <span className="block">Evaluation Guide</span>
+                  <span className="block">for Judges</span>
+                </h2>
+                <p className="ion-text-center ion-no-margin ion-margin-top hci-judge-eval-guide-subtitle">
+                  Check Before You Start
+                </p>
+                <div className="ion-text-center ion-margin-top">
+                  <IonButton
+                    shape="round"
+                    className="hci-judge-eval-guide-check"
+                    onClick={() => setGuideModalOpen(true)}
+                  >
+                    Check
+                  </IonButton>
+                </div>
+              </IonCardContent>
+            </IonCard>
+            {/* Do not put IonRange inside IonItem with IonLabel — on web the item
               layout often blocks pointer events to the range / hides the knob. */}
-          <div className="pb-2">
-            <h2 className="ion-no-margin">Criteria 1 Significance &amp; Innovation</h2>
-            <p className="ion-no-margin ion-margin-bottom">Score: {criteria1}/5</p>
-            <IonRange
-              min={1}
-              max={5}
-              step={1}
-              pin
-              snaps
-              value={criteria1}
-              onIonInput={(e) => setCriteria1(e.detail.value as number)}
-              onIonChange={(e) => setCriteria1(e.detail.value as number)}
-              disabled={isSubmitted}
-            />
+            <div className="pb-2">
+              <h2 className="ion-no-margin">Criteria 1 Significance &amp; Innovation</h2>
+              <p className="ion-no-margin ion-margin-bottom">Score: {criteria1}/5</p>
+              <IonRange
+                min={1}
+                max={5}
+                step={1}
+                pin
+                snaps
+                value={criteria1}
+                onIonInput={(e) => setCriteria1(e.detail.value as number)}
+                onIonChange={(e) => setCriteria1(e.detail.value as number)}
+                disabled={isSubmitted}
+              />
+            </div>
+
+            <div className="pb-2">
+              <h2 className="ion-no-margin">Criteria 2 Execution &amp; Rigor</h2>
+              <p className="ion-no-margin ion-margin-bottom">Score: {criteria2}/5</p>
+              <IonRange
+                min={1}
+                max={5}
+                step={1}
+                pin
+                snaps
+                value={criteria2}
+                onIonInput={(e) => setCriteria2(e.detail.value as number)}
+                onIonChange={(e) => setCriteria2(e.detail.value as number)}
+                disabled={isSubmitted}
+              />
+            </div>
+
+            <div className="pb-2">
+              <h2 className="ion-no-margin">Criteria 3 Presentation &amp; Collaboration</h2>
+              <p className="ion-no-margin ion-margin-bottom">Score: {criteria3}/5</p>
+              <IonRange
+                min={1}
+                max={5}
+                step={1}
+                pin
+                snaps
+                value={criteria3}
+                onIonInput={(e) => setCriteria3(e.detail.value as number)}
+                onIonChange={(e) => setCriteria3(e.detail.value as number)}
+                disabled={isSubmitted}
+              />
+            </div>
+
+            <IonItem>
+              <IonLabel position="stacked">Comments</IonLabel>
+              <IonTextarea
+                value={comments}
+                onIonInput={(e) => setComments(e.detail.value!)}
+                disabled={isSubmitted}
+                rows={4}
+              />
+            </IonItem>
+
+            {!isSubmitted && (
+              <IonButton expand="block" onClick={handleSubmit} disabled={submitMutation.isPending}>
+                {submitMutation.isPending ? 'Submitting...' : 'Submit Evaluation'}
+              </IonButton>
+            )}
+
+            {isSubmitted && (
+              <IonButton expand="block" onClick={() => history.push(`/judge/review/${posterId}`)}>
+                View Submitted Evaluation
+              </IonButton>
+            )}
           </div>
-
-          <div className="pb-2">
-            <h2 className="ion-no-margin">Criteria 2 Execution &amp; Rigor</h2>
-            <p className="ion-no-margin ion-margin-bottom">Score: {criteria2}/5</p>
-            <IonRange
-              min={1}
-              max={5}
-              step={1}
-              pin
-              snaps
-              value={criteria2}
-              onIonInput={(e) => setCriteria2(e.detail.value as number)}
-              onIonChange={(e) => setCriteria2(e.detail.value as number)}
-              disabled={isSubmitted}
-            />
-          </div>
-
-          <div className="pb-2">
-            <h2 className="ion-no-margin">Criteria 3 Presentation &amp; Collaboration</h2>
-            <p className="ion-no-margin ion-margin-bottom">Score: {criteria3}/5</p>
-            <IonRange
-              min={1}
-              max={5}
-              step={1}
-              pin
-              snaps
-              value={criteria3}
-              onIonInput={(e) => setCriteria3(e.detail.value as number)}
-              onIonChange={(e) => setCriteria3(e.detail.value as number)}
-              disabled={isSubmitted}
-            />
-          </div>
-
-          <IonItem>
-            <IonLabel position="stacked">Comments</IonLabel>
-            <IonTextarea
-              value={comments}
-              onIonInput={(e) => setComments(e.detail.value!)}
-              disabled={isSubmitted}
-              rows={4}
-            />
-          </IonItem>
-
-          {!isSubmitted && (
-            <IonButton expand="block" onClick={handleSubmit} disabled={submitMutation.isPending}>
-              {submitMutation.isPending ? 'Submitting...' : 'Submit Evaluation'}
-            </IonButton>
-          )}
-
-          {isSubmitted && (
-            <IonButton expand="block" onClick={() => history.push(`/judge/review/${posterId}`)}>
-              View Submitted Evaluation
-            </IonButton>
-          )}
-        </div>
-      </IonContent>
-    </IonPage>
+        </IonContent>
+      </IonPage>
       <EvaluationGuideModal isOpen={guideModalOpen} onDismiss={() => setGuideModalOpen(false)} />
     </>
   );

@@ -15,11 +15,9 @@ Based on our discussions, the database models have been updated as follows:
 - ✅ Added `judge_role` field (Enum: 'regular' | 'backup', default: 'regular')
   - `regular`：常规评委，可参与自动分配
   - `backup`：备用评委，提前录入系统，待管理员激活后才可使用
-- ✅ Added `account_status` field (Enum: 'available' | 'standby' | 'assigned' | 'disabled', default: 'available')
+- ✅ Added `account_status` field（运行中仅使用 `'available'` | `'assigned'`，见 `AccountStatus` 枚举）
   - `available`：账号在池中待分配（未分配给任何到场者）
-  - `standby`：backup 评委的待命状态（尚未激活）
   - `assigned`：已通过现场扫码流程分配给到场评委
-  - `disabled`：账号已禁用（如评委缺席）
 - ✅ Added `token_version` field (Integer, default: 1)
   - 用于二维码登录 token 失效控制；每次生成新登录二维码时递增，旧 token 自动失效
 - ✅ Added `checkin_phone` field (String(20), nullable)
@@ -33,7 +31,7 @@ Based on our discussions, the database models have been updated as follows:
 |------|------|----------|
 | `is_active` | 账号是否存在/启用（全局） | 不变；`False` 表示账号被系统禁用，不可登录 |
 | `is_available_for_event` | 评委是否已签到参与本次活动 | 不变；`True` 表示已签到，是自动分配的前提条件之一 |
-| `account_status` | 账号池分配状态（新增） | 新增；控制账号是否被分配给到场者，以及是否为 backup 待命状态 |
+| `account_status` | 账号池分配状态 | 控制账号是否在池中待领或已分配给到场者 |
 
 **典型状态组合说明：**
 
@@ -41,11 +39,8 @@ Based on our discussions, the database models have been updated as follows:
 |------|-----------|----------------------|----------------|------------|
 | External 账号待分配 | True | False | available | external |
 | Student 账号待分配 | True | False | available | student |
-| Backup External 待命 | True | False | standby | external |
-| Backup Student 待命 | True | False | standby | student |
 | External 评委已签到（可参与分配） | True | True | assigned | external |
 | Student 评委已签到（可参与分配） | True | True | assigned | student |
-| 评委缺席被禁用 | True | False | disabled | external / student |
 
 **自动分配约束**（更新）：维护两个独立分配池，backup 评委不参与自动分配：
 
@@ -148,5 +143,4 @@ Based on the provided documentation:
 | **合计** | **约 45 人** | **60 个** | 10 个 |
 
 - 所有预生成账号初始 `account_status='available'`、`judge_role='regular'`，密码统一默认值（hash 存储）
-- Backup 评委（`judge_role='backup'`）单独录入，初始 `account_status='standby'`，不计入上述 60 个账号池
-- 实际到场人数超出账号池时，`POST /api/checkin` 返回 409，需管理员手动追加账号或激活 backup
+- 实际到场人数超出账号池时，`POST /api/checkin` 返回 503，需扩 seed 或另行处理
