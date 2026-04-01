@@ -79,6 +79,9 @@ export const OrganizerDashboard: React.FC = () => {
               <IonButton expand="block" onClick={() => history.push('/organizer/progress')}>
                 View Progress
               </IonButton>
+              <IonButton expand="block" className="ion-margin-top" fill="outline" onClick={() => history.push('/organizer/coverage')}>
+                Assignment dashboard (mock)
+              </IonButton>
             </IonCardContent>
           </IonCard>
 

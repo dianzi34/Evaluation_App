@@ -28,6 +28,7 @@ export interface Assignment {
   id: number;
   poster_id: number;
   judge_id: number;
+  slot_type: 'external' | 'student';
   is_confirmed: boolean;
   assignment_type: 'auto' | 'manual';
   created_at: string;
@@ -48,6 +49,7 @@ export interface AssignmentStats {
 export interface ProgressStatus {
   poster_id: number;
   poster_title: string;
+  category: string;
   assigned_judges: number;
   submitted_count: number;
   status: 'red' | 'yellow' | 'green';
