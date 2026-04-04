@@ -21,6 +21,7 @@ class CheckinRequest(BaseModel):
     name: str
     phone: str
     judge_type: str
+    personal_email: str | None = None
 
     @field_validator("judge_type")
     @classmethod
@@ -53,23 +54,27 @@ def checkin(request: CheckinRequest, db: Session = Depends(get_db)):
     if user.account_number is None:
         user.account_number = parse_pool_account_number(user.email)
     user.checkin_phone = request.phone
+    if request.personal_email:
+        user.checkin_personal_email = request.personal_email.strip()
     user.token_version = (user.token_version or 0) + 1
     user.is_available_for_event = True
     user.checkin_at = datetime.now(timezone.utc)
 
-    es = db.query(EventSetting).filter(EventSetting.id == 1).first()
+    es = db.query(EventSetting).filter(EventSetting.id == 1).with_for_update().first()
     if es is None:
         es = EventSetting(id=1, evaluation_open=True)
         db.add(es)
         db.flush()
+        db.refresh(es)
 
     total_posters = db.query(Poster).count()
     if es.initial_tasks_external is None or es.initial_tasks_student is None:
         sync_computed_activity_fields(es, total_posters)
 
-    phase1_assign_for_judge(db, user, es)
-    if es.phase2_triggered_at is not None:
-        try_assign_gap_for_late_checkin(db, user, es)
+    if es is not None:
+        phase1_assign_for_judge(db, user, es)
+        if es.phase2_triggered_at is not None:
+            try_assign_gap_for_late_checkin(db, user, es)
 
     db.commit()
     db.refresh(user)

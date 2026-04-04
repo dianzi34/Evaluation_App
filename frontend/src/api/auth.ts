@@ -17,6 +17,7 @@ export interface CheckinRequest {
   name: string;
   phone: string;
   judge_type: 'external' | 'student';
+  personal_email?: string;
 }
 
 export interface CheckinResponse {

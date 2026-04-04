@@ -12,6 +12,7 @@ export interface Judge {
   judge_role?: string | null;
   account_status?: string | null;
   checkin_phone?: string | null;
+  checkin_personal_email?: string | null;
   created_at: string;
 }
 
@@ -156,6 +157,18 @@ export const organizerApi = {
     const response = await apiClient.post<ActivateJudgeResponse>(
       `/organizer/judges/${judgeId}/activate`
     );
+    return response.data;
+  },
+
+  regenerateQr: async (judgeId: number): Promise<ActivateJudgeResponse & { judge_name: string }> => {
+    const response = await apiClient.post<ActivateJudgeResponse & { judge_name: string }>(
+      `/organizer/judges/${judgeId}/regenerate-qr`
+    );
+    return response.data;
+  },
+
+  judgeLeave: async (judgeId: number): Promise<{ gaps_added: number; assignments_removed: number; assignments_filled_from_gaps: number }> => {
+    const response = await apiClient.post(`/organizer/judges/${judgeId}/leave`);
     return response.data;
   },
 

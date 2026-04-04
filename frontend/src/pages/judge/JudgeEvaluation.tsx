@@ -81,17 +81,16 @@ export const JudgeEvaluation: React.FC = () => {
     getDraft,
   ]);
 
-  // Auto-save draft
+  // Auto-save draft locally and to backend
   useEffect(() => {
     if (!existingEvaluation?.submitted_at) {
       const timer = setTimeout(() => {
-        saveDraft(Number(posterId), {
-          criteria1,
-          criteria2,
-          criteria3,
-          comments,
+        const criteria = { criteria1, criteria2, criteria3, comments };
+        saveDraft(Number(posterId), criteria);
+        judgeApi.saveDraft(Number(posterId), criteria).catch(() => {
+          // Silent failure — local draft still saved
         });
-      }, 2000); // Auto-save after 2 seconds of inactivity
+      }, 2000);
 
       return () => clearTimeout(timer);
     }
