@@ -67,6 +67,8 @@ export interface LeaderboardEntry {
   external_avg_score: number;
   student_avg_score: number;
   evaluation_count: number;
+  external_evaluation_count: number;
+  student_evaluation_count: number;
   is_eligible: boolean;
   status: 'completed' | 'in_progress';
 }

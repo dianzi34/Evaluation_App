@@ -12,6 +12,19 @@ from app.models.poster import LeaderboardTrack, Poster
 from app.models.user import User, JudgeType
 from app.schemas.organizer import LeaderboardItem
 
+# Shown to organizers when GET /leaderboard is blocked (scoring still open).
+LEADERBOARD_LOCKED_MESSAGE = (
+    "The official leaderboard is available after the scoring window is closed, "
+    "when judging is finished for final review."
+)
+
+
+def assert_leaderboard_release_allowed(db: Session) -> None:
+    """Raise ValueError if the scoring window is still open (leaderboard not finalized)."""
+    es = db.query(EventSetting).filter(EventSetting.id == 1).first()
+    if es is None or es.evaluation_open:
+        raise ValueError(LEADERBOARD_LOCKED_MESSAGE)
+
 # Poster total: both award tracks use 70% external pool + 30% student pool.
 _EXT_POOL_WEIGHT = 0.7
 _STU_POOL_WEIGHT = 0.3
@@ -83,7 +96,9 @@ def build_leaderboard_items(
         )
 
         eval_count = len(submitted_evals)
-        is_eligible = len(external_scores) >= min_e and len(student_scores) >= min_s
+        external_eval_count = len(external_scores)
+        student_eval_count = len(student_scores)
+        is_eligible = external_eval_count >= min_e and student_eval_count >= min_s
         eval_status: Literal["completed", "in_progress"] = (
             "completed" if is_eligible else "in_progress"
         )
@@ -101,13 +116,21 @@ def build_leaderboard_items(
                 external_avg_score=round(external_avg, 4),
                 student_avg_score=round(student_avg, 4),
                 evaluation_count=eval_count,
+                external_evaluation_count=external_eval_count,
+                student_evaluation_count=student_eval_count,
                 is_eligible=is_eligible,
                 status=eval_status,
             )
         )
 
     items.sort(key=lambda x: -x.overall_score)
-    for idx, item in enumerate(items, start=1):
-        item.rank = idx
+    # Dense ranking: ties share a rank; next distinct score is previous rank + 1 (e.g. 1, 1, 2, 3).
+    for i, item in enumerate(items):
+        if i == 0:
+            item.rank = 1
+        elif item.overall_score == items[i - 1].overall_score:
+            item.rank = items[i - 1].rank
+        else:
+            item.rank = items[i - 1].rank + 1
 
     return items
