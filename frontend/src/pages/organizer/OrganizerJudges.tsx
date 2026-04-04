@@ -29,9 +29,7 @@ import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 
 const ACCOUNT_STATUS_LABEL: Record<string, string> = {
   available: 'Available',
-  standby: 'Standby',
   assigned: 'Assigned',
-  disabled: 'Disabled',
 };
 
 function accountStatusLabel(status?: string | null): string {
@@ -42,8 +40,6 @@ function accountStatusLabel(status?: string | null): string {
 function accountStatusColor(status?: string | null): string {
   if (status === 'assigned') return '#2dd36f';
   if (status === 'available') return '#3dc2ff';
-  if (status === 'standby') return '#ffc409';
-  if (status === 'disabled') return '#eb445a';
   return '#92949c';
 }
 
@@ -53,8 +49,6 @@ export const OrganizerJudges: React.FC = () => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showUploadModal, setShowUploadModal] = useState(false);
-  const [showActivateModal, setShowActivateModal] = useState(false);
-  const [activateResult, setActivateResult] = useState<{ qr_url: string; judge_name: string } | null>(null);
   const [selectedJudge, setSelectedJudge] = useState<Judge | null>(null);
   const [formData, setFormData] = useState({
     email: '',
@@ -270,10 +264,6 @@ export const OrganizerJudges: React.FC = () => {
     uploadMutation.mutate(csvFile);
   };
 
-  const activateQrFullUrl = activateResult
-    ? `${window.location.origin}${activateResult.qr_url}`
-    : '';
-
   return (
     <IonPage>
       <IonHeader>
@@ -335,8 +325,6 @@ export const OrganizerJudges: React.FC = () => {
         ) : judges && judges.length > 0 ? (
           <IonList>
             {judges.map((judge) => {
-              const isBackupNotAssigned =
-                judge.judge_role === 'backup' && judge.account_status !== 'assigned';
               return (
                 <IonCard key={judge.id}>
                   <IonCardHeader>
@@ -524,41 +512,6 @@ export const OrganizerJudges: React.FC = () => {
             <IonButton expand="block" onClick={handleUpload} disabled={!csvFile || uploadMutation.isPending} className="mt-4">
               {uploadMutation.isPending ? 'Uploading...' : 'Upload CSV'}
             </IonButton>
-          </IonContent>
-        </IonModal>
-
-        {/* Activate QR Modal */}
-        <IonModal isOpen={showActivateModal} onDidDismiss={() => { setShowActivateModal(false); setActivateResult(null); }}>
-          <IonHeader>
-            <EventBrandToolbar />
-            <IonToolbar>
-              <IonTitle>Backup Judge Activated</IonTitle>
-              <IonButton slot="end" fill="clear" onClick={() => { setShowActivateModal(false); setActivateResult(null); }}>
-                Close
-              </IonButton>
-            </IonToolbar>
-          </IonHeader>
-          <IonContent className="ion-padding">
-            {activateResult && (
-              <div style={{ textAlign: 'center', paddingTop: 24 }}>
-                <h3 style={{ marginBottom: 8 }}>{activateResult.judge_name} has been activated</h3>
-                <p style={{ color: '#eb445a', fontWeight: 600, marginBottom: 16 }}>
-                  ⚠️ The judge must scan the QR code within 15 minutes. After expiry, re-activation is required.
-                </p>
-                <div style={{ background: '#f4f4f4', borderRadius: 8, padding: 16, marginBottom: 16, wordBreak: 'break-all', fontSize: 13, color: '#333' }}>
-                  {activateQrFullUrl}
-                </div>
-                <IonButton
-                  expand="block"
-                  onClick={() => {
-                    navigator.clipboard?.writeText(activateQrFullUrl);
-                    present({ message: 'Link copied', duration: 2000, color: 'success' });
-                  }}
-                >
-                  Copy Login Link
-                </IonButton>
-              </div>
-            )}
           </IonContent>
         </IonModal>
       </IonContent>

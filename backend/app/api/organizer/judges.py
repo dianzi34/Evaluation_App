@@ -1,13 +1,12 @@
 import csv
 import logging
-from datetime import datetime, timedelta, timezone
 from io import StringIO
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_organizer
 from app.core.database import get_db
-from app.core.security import create_access_token, get_password_hash
+from app.core.security import get_password_hash
 from app.api.organizer.common import get_or_create_event_setting
 from app.api.organizer.schemas import JudgesUploadResponse
 from app.models.assignment import Assignment
@@ -378,6 +377,7 @@ def regenerate_qr(
         "qr_url": f"/qr-login?token={token}",
         "message": "QR regenerated — previous QR is now invalid",
     }
+
 
 
 @router.post("/judges/{judge_id}/leave")

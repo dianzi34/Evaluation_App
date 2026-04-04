@@ -16,13 +16,6 @@ export interface Judge {
   created_at: string;
 }
 
-export interface ActivateJudgeResponse {
-  judge_id: number;
-  judge_type: string | null;
-  qr_url: string;
-  message: string;
-}
-
 export interface Poster {
   id: number;
   title: string;
@@ -75,6 +68,8 @@ export interface LeaderboardEntry {
   external_avg_score: number;
   student_avg_score: number;
   evaluation_count: number;
+  external_evaluation_count: number;
+  student_evaluation_count: number;
   is_eligible: boolean;
   status: 'completed' | 'in_progress';
 }

@@ -1,4 +1,8 @@
-"""PRD dynamic allocation helpers (Phase1 range, Phase2 gap pool, incremental fill)."""
+"""PRD dynamic allocation helpers (Phase1 range, Phase2 gap pool, incremental fill).
+
+Slot filling and scoring buckets use ``judge_type`` (external / student) only; pool check-in users are
+``judge_role=regular``.
+"""
 
 from __future__ import annotations
 
@@ -159,6 +163,7 @@ def judge_priority_key(db: Session, judge: User, es: EventSetting) -> tuple:
 
 
 def eligible_judges_for_gap(db: Session, slot_type: str) -> list[User]:
+    """Checked-in pool judges only (regular); buckets by ``judge_type`` match ``slot_type``."""
     jt = JudgeType.EXTERNAL if slot_type == "external" else JudgeType.STUDENT
     return (
         db.query(User)
@@ -315,14 +320,14 @@ def suggest_degrade_external(es: EventSetting, total_posters: int) -> bool:
     return ce * mx < total_posters * te
 
 
-def try_assign_one_gap_after_submit(db: Session, user: User, es: EventSetting) -> bool:
-    """Phase2+: give submitting judge one gap task if under max_load."""
+def try_assign_one_gap_after_submit(db: Session, user: User, es: EventSetting) -> int | None:
+    """Phase2+: give submitting judge one gap task if under max_load. Returns new poster_id or None."""
     if es.phase2_triggered_at is None or user.judge_type is None:
-        return False
+        return None
     jt = user.judge_type.value if hasattr(user.judge_type, "value") else str(user.judge_type)
     max_l = _max_load_for_judge(es, jt)
     if _assigned_count(db, user.id) >= max_l:
-        return False
+        return None
     phase2_at = es.phase2_triggered_at
     is_late = user.checkin_at is not None and user.checkin_at > phase2_at
 
@@ -349,9 +354,10 @@ def try_assign_one_gap_after_submit(db: Session, user: User, es: EventSetting) -
         )
         if dup:
             continue
+        pid = gap.poster_id
         db.add(
             Assignment(
-                poster_id=gap.poster_id,
+                poster_id=pid,
                 judge_id=user.id,
                 slot_type=jt,
                 assignment_type="auto",
@@ -359,8 +365,8 @@ def try_assign_one_gap_after_submit(db: Session, user: User, es: EventSetting) -
             )
         )
         db.delete(gap)
-        return True
-    return False
+        return pid
+    return None
 
 
 def try_assign_gap_for_late_checkin(db: Session, user: User, es: EventSetting) -> int:
@@ -369,19 +375,39 @@ def try_assign_gap_for_late_checkin(db: Session, user: User, es: EventSetting) -
         return 0
     if user.checkin_at is None or user.checkin_at <= es.phase2_triggered_at:
         return 0
-    return 1 if try_assign_one_gap_after_submit(db, user, es) else 0
+    return 1 if try_assign_one_gap_after_submit(db, user, es) is not None else 0
 
 
 def release_judge_assignments_to_gap_pool(db: Session, judge: User) -> tuple[int, int]:
-    """Mark judge left: remove unsubmitted assignments and add gap rows. Returns (gaps_added, removed)."""
-    judge.judge_presence_status = "left"
+    """Mark judge left: remove unsubmitted assignments and add gap rows. Returns (gaps_added, removed).
+
+    Uses row locks so concurrent ``leave`` for the same judge cannot double-insert gap_pool rows.
+    Second call after a successful leave is a no-op (already ``left``, no assignments).
+    """
+    j = (
+        db.query(User)
+        .filter(User.id == judge.id, User.role == UserRole.JUDGE)
+        .with_for_update()
+        .first()
+    )
+    if not j:
+        return 0, 0
+    if j.judge_presence_status == "left":
+        return 0, 0
+
+    assignments = (
+        db.query(Assignment)
+        .filter(Assignment.judge_id == j.id)
+        .order_by(Assignment.id.asc())
+        .with_for_update()
+        .all()
+    )
     gaps_added = 0
     removed = 0
-    assignments = db.query(Assignment).filter(Assignment.judge_id == judge.id).all()
     for a in assignments:
         ev = (
             db.query(Evaluation)
-            .filter(Evaluation.poster_id == a.poster_id, Evaluation.judge_id == judge.id)
+            .filter(Evaluation.poster_id == a.poster_id, Evaluation.judge_id == j.id)
             .first()
         )
         if ev is not None and ev.first_submitted_at is not None:
@@ -398,4 +424,5 @@ def release_judge_assignments_to_gap_pool(db: Session, judge: User) -> tuple[int
         gaps_added += 1
         db.delete(a)
         removed += 1
+    j.judge_presence_status = "left"
     return gaps_added, removed

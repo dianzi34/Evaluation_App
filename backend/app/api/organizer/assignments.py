@@ -121,7 +121,7 @@ def create_assignment_manual(
 def generate_assignments(
     current_user: User = Depends(get_current_organizer), db: Session = Depends(get_db)
 ):
-    """Auto-assign: 3 external + 2 student per poster."""
+    """Auto-assign: 3 external + 2 student per poster (pool judges only: judge_role=regular)."""
     _NULL_CHECKIN_SORT = datetime.max.replace(tzinfo=timezone.utc)
 
     def _by_checkin(judges_list: list) -> list:

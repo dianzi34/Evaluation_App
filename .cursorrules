@@ -36,13 +36,12 @@ Monorepo：`frontend/`（React + Ionic + Capacitor）+ `backend/`（FastAPI + Po
 - 两套登录流程并存，均不可删除：
   - 老流程：`POST /api/auth/login`（email + password）
   - 新流程：`POST /api/checkin`（无需 Bearer）→ 分配池账号 → 生成 QR URL → 扫码 → `GET /api/auth/qr-login?token=` → 返回 access_token
-- Backup 激活：`POST /api/organizer/judges/{id}/activate` → `account_status='assigned'`、`token_version+=1`、返回新 QR URL；旧 QR 自动失效
 
 **数据库：**
 - PostgreSQL 15，Docker 端口 5434，Alembic 管理迁移
 - 枚举值用 VARCHAR 存储（不用 PostgreSQL 原生 Enum 类型）
 - 账号池：60 个预建账号（`externalJudge01-35@showcase.local` + `studentJudge01-25@showcase.local`），初始 `account_status='available'`
-- 评分公式：单评委加权 = C1×30% + C2×40% + C3×30%；海报总分 = external 均分×60% + student 均分×40%
+- 评分公式：海报总分 = external 均分×70% + student 均分×30%（两 track 相同）。Research 单评委加权 = C1×30% + C2×40% + C3×30%；Discovery+Seeds 单评委 = C1×50% + C3×50%（C2 不计入）
 
 ## 前端架构关键规则
 

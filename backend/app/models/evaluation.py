@@ -13,7 +13,8 @@ class Evaluation(Base):
     
     # Main criteria scores (1-5 scale)
     criteria1 = Column(Integer, nullable=False)  # Significance & Innovation
-    criteria2 = Column(Integer, nullable=False)  # Execution & Rigor
+    # Nullable for Discovery+Seeds track (that award does not score Execution); Research always has a value.
+    criteria2 = Column(Integer, nullable=True)  # Execution & Rigor
     criteria3 = Column(Integer, nullable=False)  # Presentation & Collaboration
     
     # Detailed criteria notes/justifications (stored as JSON)

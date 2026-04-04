@@ -20,8 +20,9 @@ import {
   useIonToast,
 } from '@ionic/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { add, create, search, trash, cloudUpload } from 'ionicons/icons';
+import { add, create, search, trash, cloudUpload, trophy } from 'ionicons/icons';
 import { useState } from 'react';
+import { useHistory } from 'react-router-dom';
 import { organizerApi, Poster } from '../../api/organizer';
 import { BackButton } from '../../components/navigation/BackButton';
 import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
@@ -48,6 +49,7 @@ export const OrganizerPosters: React.FC = () => {
   const [csvFile, setCsvFile] = useState<File | null>(null);
   const [present] = useIonToast();
   const queryClient = useQueryClient();
+  const history = useHistory();
 
   // Fetch posters with search and filter
   const { data: posters, isLoading } = useQuery({
@@ -198,6 +200,10 @@ export const OrganizerPosters: React.FC = () => {
           <IonButton expand="block" color="secondary" onClick={() => setShowUploadModal(true)}>
             <IonIcon icon={cloudUpload} slot="start" />
             Upload CSV
+          </IonButton>
+          <IonButton expand="block" onClick={() => history.push('/organizer/leaderboard')}>
+            <IonIcon icon={trophy} slot="start" />
+            GENERATE LEADERBOARD
           </IonButton>
         </div>
 

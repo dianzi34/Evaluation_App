@@ -1,6 +1,6 @@
 from typing import List, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_organizer
@@ -10,7 +10,7 @@ from app.models.evaluation import Evaluation
 from app.models.poster import Poster
 from app.models.user import User
 from app.schemas.organizer import ProgressItem, LeaderboardItem
-from app.services.leaderboard import build_leaderboard_items
+from app.services.leaderboard import assert_leaderboard_release_allowed, build_leaderboard_items
 
 router = APIRouter()
 
@@ -73,5 +73,9 @@ def get_leaderboard(
     current_user: User = Depends(get_current_organizer),
     db: Session = Depends(get_db),
 ):
-    """排行榜：按 track 筛选海报；资格=已提交 external/student 数 ≥ event_settings.min_*；排序先 eligible 再 final_score。"""
+    """排行榜：按 track 筛选；Research 与 Discovery+Seeds 单评委加权不同；总分均为 70% external + 30% student；仅按总分降序；资格与评委数见字段。"""
+    try:
+        assert_leaderboard_release_allowed(db)
+    except ValueError as e:
+        raise HTTPException(status_code=403, detail=str(e)) from e
     return build_leaderboard_items(db, track, category)
