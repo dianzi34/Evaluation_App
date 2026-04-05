@@ -16,6 +16,13 @@ export interface Judge {
   created_at: string;
 }
 
+export interface ActivateJudgeResponse {
+  judge_id: number;
+  judge_type: string | null;
+  qr_url: string;
+  message: string;
+}
+
 export interface Poster {
   id: number;
   title: string;

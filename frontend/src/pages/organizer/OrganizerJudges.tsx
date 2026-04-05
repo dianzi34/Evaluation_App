@@ -23,6 +23,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { add, create, search, trash, cloudUpload, refreshOutline, flash, qrCode, exitOutline } from 'ionicons/icons';
 import { useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import { organizerApi, Judge } from '../../api/organizer';
 import { BackButton } from '../../components/navigation/BackButton';
 import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
@@ -64,6 +65,8 @@ export const OrganizerJudges: React.FC = () => {
     is_available_for_event: false,
   });
   const [csvFile, setCsvFile] = useState<File | null>(null);
+  const [showActivateModal, setShowActivateModal] = useState(false);
+  const [activateResult, setActivateResult] = useState<{ qr_url: string; judge_name: string } | null>(null);
   const [present] = useIonToast();
   const queryClient = useQueryClient();
 
@@ -358,7 +361,7 @@ export const OrganizerJudges: React.FC = () => {
                         <IonIcon icon={trash} slot="start" />
                         Delete
                       </IonButton>
-                      {isBackupNotAssigned && (
+                      {judge.judge_role === 'backup' && judge.account_status !== 'assigned' && (
                         <IonButton
                           size="small"
                           color="warning"
@@ -491,6 +494,31 @@ export const OrganizerJudges: React.FC = () => {
                 {updateMutation.isPending ? 'Updating...' : 'Update Judge'}
               </IonButton>
             </form>
+          </IonContent>
+        </IonModal>
+
+        {/* Activate / Regenerate QR Modal */}
+        <IonModal isOpen={showActivateModal} onDidDismiss={() => { setShowActivateModal(false); setActivateResult(null); }}>
+          <IonHeader>
+            <EventBrandToolbar />
+            <IonToolbar>
+              <IonTitle>Judge QR Code</IonTitle>
+              <IonButton slot="end" fill="clear" onClick={() => { setShowActivateModal(false); setActivateResult(null); }}>Close</IonButton>
+            </IonToolbar>
+          </IonHeader>
+          <IonContent className="ion-padding">
+            {activateResult && (
+              <div style={{ textAlign: 'center', paddingTop: 32 }}>
+                <h2>Hello, {activateResult.judge_name}!</h2>
+                <p style={{ color: '#666' }}>Please scan the QR code below to log in</p>
+                <div style={{ display: 'inline-block', padding: 16, background: '#fff', borderRadius: 12, boxShadow: '0 2px 12px rgba(0,0,0,0.12)', marginTop: 16 }}>
+                  <QRCodeSVG value={`${window.location.origin}${activateResult.qr_url}`} size={240} />
+                </div>
+                <p style={{ marginTop: 16, fontSize: 12, color: '#999', wordBreak: 'break-all', padding: '0 16px' }}>
+                  {`${window.location.origin}${activateResult.qr_url}`}
+                </p>
+              </div>
+            )}
           </IonContent>
         </IonModal>
 

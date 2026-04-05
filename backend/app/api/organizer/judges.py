@@ -1,12 +1,13 @@
 import csv
 import logging
+from datetime import datetime, timedelta, timezone
 from io import StringIO
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_organizer
 from app.core.database import get_db
-from app.core.security import get_password_hash
+from app.core.security import create_access_token, get_password_hash
 from app.api.organizer.common import get_or_create_event_setting
 from app.api.organizer.schemas import JudgesUploadResponse
 from app.models.assignment import Assignment
@@ -300,6 +301,7 @@ def activate_judge(
     judge = (
         db.query(User)
         .filter(User.id == judge_id, User.role == UserRole.JUDGE)
+        .with_for_update()
         .first()
     )
     if not judge:
@@ -328,7 +330,7 @@ def activate_judge(
     token = create_access_token(
         data={"sub": str(judge.id), "role": "judge"},
         token_version=judge.token_version,
-        expires_delta=timedelta(minutes=15),
+        expires_delta=timedelta(hours=4),
     )
 
     return {
@@ -349,6 +351,7 @@ def regenerate_qr(
     judge = (
         db.query(User)
         .filter(User.id == judge_id, User.role == UserRole.JUDGE)
+        .with_for_update()
         .first()
     )
     if not judge:
@@ -367,7 +370,7 @@ def regenerate_qr(
     token = create_access_token(
         data={"sub": str(judge.id), "role": "judge"},
         token_version=judge.token_version,
-        expires_delta=timedelta(minutes=15),
+        expires_delta=timedelta(hours=4),
     )
 
     return {

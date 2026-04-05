@@ -66,6 +66,7 @@ def checkin(request: CheckinRequest, db: Session = Depends(get_db)):
     user.token_version = (user.token_version or 0) + 1
     user.is_available_for_event = True
     user.checkin_at = datetime.now(timezone.utc)
+    user.judge_presence_status = "active"
 
     es = db.query(EventSetting).filter(EventSetting.id == 1).with_for_update().first()
     if es is None:
@@ -89,7 +90,7 @@ def checkin(request: CheckinRequest, db: Session = Depends(get_db)):
     token = create_access_token(
         data={"sub": str(user.id), "role": "judge"},
         token_version=user.token_version,
-        expires_delta=timedelta(minutes=15),
+        expires_delta=timedelta(hours=4),
     )
 
     return {"qr_url": f"/qr-login?token={token}", "judge_name": user.name}
