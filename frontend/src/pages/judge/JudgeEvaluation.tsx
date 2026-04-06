@@ -89,19 +89,28 @@ export const JudgeEvaluation: React.FC = () => {
     getDraft,
   ]);
 
-  // Auto-save local draft (also after submit — judges may resubmit unlimited times while window is open)
+  // Auto-save local draft (also after submit — judges may resubmit while window is open); sync to backend only while not yet submitted
   useEffect(() => {
     const timer = setTimeout(() => {
-      saveDraft(Number(posterId), {
-        criteria1,
-        criteria2,
-        criteria3,
-        comments,
-      });
-    }, 2000); // Auto-save after 2 seconds of inactivity
+      const criteria = { criteria1, criteria2, criteria3, comments };
+      saveDraft(Number(posterId), criteria);
+      if (!existingEvaluation?.submitted_at) {
+        judgeApi.saveDraft(Number(posterId), criteria).catch(() => {
+          // Silent failure — local draft still saved
+        });
+      }
+    }, 2000);
 
     return () => clearTimeout(timer);
-  }, [criteria1, criteria2, criteria3, comments, posterId, saveDraft]);
+  }, [
+    criteria1,
+    criteria2,
+    criteria3,
+    comments,
+    posterId,
+    saveDraft,
+    existingEvaluation?.submitted_at,
+  ]);
 
   const submitMutation = useMutation({
     mutationFn: () =>

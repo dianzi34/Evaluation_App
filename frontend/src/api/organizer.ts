@@ -12,7 +12,15 @@ export interface Judge {
   judge_role?: string | null;
   account_status?: string | null;
   checkin_phone?: string | null;
+  checkin_personal_email?: string | null;
   created_at: string;
+}
+
+export interface ActivateJudgeResponse {
+  judge_id: number;
+  judge_type: string | null;
+  qr_url: string;
+  message: string;
 }
 
 export interface Poster {
@@ -145,6 +153,25 @@ export const organizerApi = {
 
   deleteJudge: async (id: number): Promise<void> => {
     await apiClient.delete(`/organizer/judges/${id}`);
+  },
+
+  activateJudge: async (judgeId: number): Promise<ActivateJudgeResponse> => {
+    const response = await apiClient.post<ActivateJudgeResponse>(
+      `/organizer/judges/${judgeId}/activate`
+    );
+    return response.data;
+  },
+
+  regenerateQr: async (judgeId: number): Promise<ActivateJudgeResponse & { judge_name: string }> => {
+    const response = await apiClient.post<ActivateJudgeResponse & { judge_name: string }>(
+      `/organizer/judges/${judgeId}/regenerate-qr`
+    );
+    return response.data;
+  },
+
+  judgeLeave: async (judgeId: number): Promise<{ gaps_added: number; assignments_removed: number; assignments_filled_from_gaps: number }> => {
+    const response = await apiClient.post(`/organizer/judges/${judgeId}/leave`);
+    return response.data;
   },
 
   uploadJudgesCSV: async (file: File): Promise<{

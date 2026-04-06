@@ -124,6 +124,15 @@ export const JudgeDashboard: React.FC = () => {
           <p>Loading...</p>
         ) : (
           <div className="space-y-4">
+            {posters?.length === 0 && (
+              <IonCard>
+                <IonCardContent>
+                  <p style={{ textAlign: 'center', color: '#888' }}>
+                    No posters assigned yet. Please wait for the organizer to run the assignment.
+                  </p>
+                </IonCardContent>
+              </IonCard>
+            )}
             {posterGroups.notEvaluated.length > 0 && (
               <>
                 <h2
