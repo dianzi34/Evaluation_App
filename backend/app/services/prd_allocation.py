@@ -93,12 +93,13 @@ def phase1_assign_for_judge(db: Session, user: User, es: EventSetting) -> int:
     if total == 0:
         return 0
 
-    group_count = max(1, math.ceil(total / initial))
-    g = (user.account_number - 1) % group_count
-    poster_start = g * initial + 1
-    poster_end = min(poster_start + initial - 1, total)
-    start_idx = poster_start - 1
-    target_ids = ordered_ids[start_idx : poster_end]
+    start_idx = ((user.account_number - 1) * initial) % total
+    primary = ordered_ids[start_idx : start_idx + initial]
+    needed = initial - len(primary)
+    if needed > 0:
+        target_ids = primary + ordered_ids[:needed]
+    else:
+        target_ids = primary
 
     created = 0
     for pid in target_ids:

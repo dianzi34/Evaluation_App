@@ -134,8 +134,9 @@ export const JudgeDashboard: React.FC = () => {
                   <IonCardTitle className="hci-poster-title">{poster.title}</IonCardTitle>
                 </IonCardHeader>
                 <IonCardContent>
+                  <p>Poster ID: {poster.id}</p>
                   <p>Category: {poster.category}</p>
-                  <p>Student: {poster.student_name}</p>
+                  <p>Student Name: {poster.student_name}</p>
                   <IonButton
                     expand="block"
                     onClick={() => history.push(`/judge/evaluation/${poster.id}`)}

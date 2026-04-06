@@ -21,7 +21,7 @@ import {
   useIonToast,
 } from '@ionic/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { add, create, search, trash, cloudUpload, refreshOutline, flash, qrCode, exitOutline } from 'ionicons/icons';
+import { add, create, search, trash, cloudUpload, refreshOutline, qrCode, exitOutline } from 'ionicons/icons';
 import { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { organizerApi, Judge } from '../../api/organizer';
@@ -154,20 +154,6 @@ export const OrganizerJudges: React.FC = () => {
     },
   });
 
-  const activateMutation = useMutation({
-    mutationFn: (judgeId: number) => organizerApi.activateJudge(judgeId),
-    onSuccess: async (data, judgeId) => {
-      queryClient.invalidateQueries({ queryKey: ['judges'] });
-      await queryClient.refetchQueries({ queryKey: ['judges'] });
-      const judge = judges.find((j) => j.id === judgeId);
-      setActivateResult({ qr_url: data.qr_url, judge_name: judge?.name ?? `Judge #${judgeId}` });
-      setShowActivateModal(true);
-    },
-    onError: (error: any) => {
-      present({ message: error.response?.data?.detail || 'Activation failed', duration: 3000, color: 'danger' });
-    },
-  });
-
   const regenerateQrMutation = useMutation({
     mutationFn: (judgeId: number) => organizerApi.regenerateQr(judgeId),
     onSuccess: async (data) => {
@@ -217,12 +203,6 @@ export const OrganizerJudges: React.FC = () => {
   const handleDelete = (judge: Judge) => {
     if (window.confirm(`Are you sure you want to delete judge "${judge.name}"?`)) {
       deleteMutation.mutate(judge.id);
-    }
-  };
-
-  const handleActivate = (judge: Judge) => {
-    if (window.confirm(`Activate backup judge "${judge.name}"? This will invalidate their old QR code and generate a new one.`)) {
-      activateMutation.mutate(judge.id);
     }
   };
 
@@ -333,12 +313,7 @@ export const OrganizerJudges: React.FC = () => {
                   <IonCardHeader>
                     <IonCardTitle>
                       {judge.name}
-                      {judge.judge_role === 'backup' && (
-                        <span style={{ marginLeft: 8, fontSize: 12, background: '#ffc409', color: '#000', padding: '2px 6px', borderRadius: 4 }}>
-                          Backup
-                        </span>
-                      )}
-                    </IonCardTitle>
+                      </IonCardTitle>
                   </IonCardHeader>
                   <IonCardContent>
                     <p><strong>Email:</strong> {judge.email}</p>
@@ -361,17 +336,6 @@ export const OrganizerJudges: React.FC = () => {
                         <IonIcon icon={trash} slot="start" />
                         Delete
                       </IonButton>
-                      {judge.judge_role === 'backup' && judge.account_status !== 'assigned' && (
-                        <IonButton
-                          size="small"
-                          color="warning"
-                          onClick={() => handleActivate(judge)}
-                          disabled={activateMutation.isPending}
-                        >
-                          <IonIcon icon={flash} slot="start" />
-                          Activate
-                        </IonButton>
-                      )}
                       {judge.account_status === 'assigned' && (
                         <IonButton
                           size="small"
