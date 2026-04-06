@@ -1,3 +1,4 @@
+import { IonContent, IonPage, IonSpinner, IonText } from '@ionic/react';
 import { Redirect, Route, RouteComponentProps } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 
@@ -26,7 +27,18 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
       {...rest}
       render={(props) => {
         // Wait for Zustand localStorage hydration before making routing decisions
-        if (!_hasHydrated) return null;
+        if (!_hasHydrated) {
+          return (
+            <IonPage>
+              <IonContent className="ion-padding ion-text-center" style={{ paddingTop: '35vh' }}>
+                <IonSpinner name="crescent" />
+                <IonText color="medium">
+                  <p style={{ marginTop: 12 }}>Loading session…</p>
+                </IonText>
+              </IonContent>
+            </IonPage>
+          );
+        }
 
         if (!isAuthenticated || !token) {
           return <Redirect to="/login" />;

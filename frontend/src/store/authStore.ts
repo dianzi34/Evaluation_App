@@ -28,6 +28,7 @@ export const useAuthStore = create<AuthState>()(
           userId,
           userRole: role,
           isAuthenticated: true,
+          _hasHydrated: true,
         }),
       logout: () =>
         set({
@@ -35,6 +36,7 @@ export const useAuthStore = create<AuthState>()(
           userId: null,
           userRole: null,
           isAuthenticated: false,
+          _hasHydrated: true,
         }),
       setHasHydrated: (state) => {
         set({
@@ -43,7 +45,13 @@ export const useAuthStore = create<AuthState>()(
       },
     }),
     {
-      name: 'auth-storage',
+      name: 'eval-app-auth',
+      partialize: (state) => ({
+        token: state.token,
+        userId: state.userId,
+        userRole: state.userRole,
+        isAuthenticated: state.isAuthenticated,
+      }),
       onRehydrateStorage: () => (state) => {
         state?.setHasHydrated(true);
       },

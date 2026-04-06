@@ -166,7 +166,6 @@ def main():
         judge_id = list_data[0].get("id")
     if judge_id is not None:
         run("PATCH /api/organizer/judges/{id}", (200,), lambda: req_json("PATCH", f"/api/organizer/judges/{judge_id}", {"name": "Updated Name"}, token=token))
-    # Phase B generate pool: regular + assigned + checked in
     code, list_data = req_json("GET", "/api/organizer/judges", token=token)
     if code == 200 and isinstance(list_data, list):
         pool_patch = {
@@ -182,10 +181,23 @@ def main():
 
     # 4. Assignments
     print("--- 4. Assignments ---")
+    run(
+        "GET /api/organizer/settings/live-session",
+        (200,),
+        lambda: req_json("GET", "/api/organizer/settings/live-session", token=token),
+    )
+    run(
+        "GET /api/organizer/monitor/assignment-phase",
+        (200,),
+        lambda: req_json("GET", "/api/organizer/monitor/assignment-phase", token=token),
+    )
+    run(
+        "GET /api/organizer/monitor/coverage",
+        (200,),
+        lambda: req_json("GET", "/api/organizer/monitor/coverage", token=token),
+    )
     run("GET /api/organizer/assignments", (200,), lambda: req_json("GET", "/api/organizer/assignments", token=token))
     run("GET /api/organizer/assignments/stats", (200,), lambda: req_json("GET", "/api/organizer/assignments/stats", token=token))
-    run("POST /api/organizer/assignments/generate", (200,), lambda: req_json("POST", "/api/organizer/assignments/generate", token=token))
-    run("GET /api/organizer/assignments (after generate)", (200,), lambda: req_json("GET", "/api/organizer/assignments", token=token))
     run("POST /api/organizer/assignments/confirm", (200,), lambda: req_json("POST", "/api/organizer/assignments/confirm", token=token))
     code, list_data = req_json("GET", "/api/organizer/assignments", token=token)
     if code == 200 and isinstance(list_data, list) and len(list_data) > 0:

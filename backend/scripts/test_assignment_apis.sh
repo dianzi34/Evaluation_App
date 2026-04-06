@@ -31,37 +31,20 @@ curl -s -H "$AUTH" "$BASE/api/organizer/assignments/stats"
 echo ""
 echo ""
 
-# 4. POST generate
-echo "========== 4. POST /api/organizer/assignments/generate =========="
-curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" "$BASE/api/organizer/assignments/generate"
-echo ""
-echo ""
-
-# 5. GET assignments again
-echo "========== 5. GET /api/organizer/assignments (after generate) =========="
-curl -s -H "$AUTH" "$BASE/api/organizer/assignments" | python3 -c "import sys,json; d=json.load(sys.stdin); print('Total:', len(d), 'assignments')"
-echo ""
-
-# 6. GET stats again
-echo "========== 6. GET /api/organizer/assignments/stats (after generate) =========="
-curl -s -H "$AUTH" "$BASE/api/organizer/assignments/stats"
-echo ""
-echo ""
-
-# 7. POST confirm
-echo "========== 7. POST /api/organizer/assignments/confirm =========="
+# 4. POST confirm
+echo "========== 4. POST /api/organizer/assignments/confirm =========="
 curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" "$BASE/api/organizer/assignments/confirm"
 echo ""
 echo ""
 
-# 8. POST manual (add one assignment) - use poster_id=1, judge_id=5 (if not already assigned)
-echo "========== 8. POST /api/organizer/assignments (manual) =========="
+# 5. POST manual (add one assignment) - use poster_id=1, judge_id=5 (if not already assigned)
+echo "========== 5. POST /api/organizer/assignments (manual) =========="
 curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" -d '{"poster_id":1,"judge_id":5}' "$BASE/api/organizer/assignments"
 echo ""
 echo ""
 
-# 9. DELETE one (get first assignment id from list, then delete)
-echo "========== 9. DELETE /api/organizer/assignments/{id} =========="
+# 6. DELETE one (get first assignment id from list, then delete)
+echo "========== 6. DELETE /api/organizer/assignments/{id} =========="
 FIRST_ID=$(curl -s -H "$AUTH" "$BASE/api/organizer/assignments" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d[0]['id'] if d else '')" 2>/dev/null)
 if [ -n "$FIRST_ID" ]; then
   echo "Deleting assignment id=$FIRST_ID (status 204 = success)"

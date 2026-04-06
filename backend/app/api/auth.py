@@ -1,5 +1,6 @@
 from datetime import timedelta
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import verify_password, create_access_token
@@ -16,7 +17,9 @@ def login(credentials: LoginRequest, db: Session = Depends(get_db)):
     Login endpoint - All accounts use hardcoded passwords.
     No real authentication required for MVP.
     """
-    user = db.query(User).filter(User.email == credentials.email).first()
+    email_norm = (credentials.email or "").strip().lower()
+    password_plain = (credentials.password or "").strip()
+    user = db.query(User).filter(func.lower(User.email) == email_norm).first()
     
     if not user:
         raise HTTPException(
@@ -27,7 +30,7 @@ def login(credentials: LoginRequest, db: Session = Depends(get_db)):
     
     # For MVP: Simple password check (all accounts use hardcoded password)
     # In production, this would use verify_password(credentials.password, user.hashed_password)
-    if not verify_password(credentials.password, user.hashed_password):
+    if not verify_password(password_plain, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",

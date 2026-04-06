@@ -54,19 +54,11 @@ export const OrganizerDashboard: React.FC = () => {
               <IonCardTitle>Judges</IonCardTitle>
             </IonCardHeader>
             <IonCardContent>
+              <p style={{ fontSize: 13, color: 'var(--ion-color-medium, #666)', marginTop: 0, lineHeight: 1.45 }}>
+                Add / edit / CSV import, and <strong>Mark left → gap pool</strong> when someone drops out (same page).
+              </p>
               <IonButton expand="block" onClick={() => history.push('/organizer/judges')}>
                 Manage Judges
-              </IonButton>
-            </IonCardContent>
-          </IonCard>
-
-          <IonCard>
-            <IonCardHeader>
-              <IonCardTitle>Assignments</IonCardTitle>
-            </IonCardHeader>
-            <IonCardContent>
-              <IonButton expand="block" onClick={() => history.push('/organizer/assignments')}>
-                Manage Assignments
               </IonButton>
             </IonCardContent>
           </IonCard>
@@ -76,8 +68,11 @@ export const OrganizerDashboard: React.FC = () => {
               <IonCardTitle>Progress</IonCardTitle>
             </IonCardHeader>
             <IonCardContent>
-              <IonButton expand="block" onClick={() => history.push('/organizer/progress')}>
-                View Progress
+              <p style={{ fontSize: 13, color: 'var(--ion-color-medium, #666)', marginTop: 0, lineHeight: 1.45 }}>
+                Live coverage, session clock, and <strong>close scoring window</strong> when judging ends.
+              </p>
+              <IonButton expand="block" onClick={() => history.push('/organizer/monitor')}>
+                Live Monitor (real)
               </IonButton>
               <IonButton expand="block" className="ion-margin-top" fill="outline" onClick={() => history.push('/organizer/coverage')}>
                 Assignment dashboard (mock)

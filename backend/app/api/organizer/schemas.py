@@ -32,3 +32,10 @@ class ActivitySettingsPatch(BaseModel):
 
 class DegradePostersBody(BaseModel):
     external_slots: int = Field(..., ge=2, le=3)
+
+
+class JudgeLeaveBody(BaseModel):
+    """Organizer-only: simulate judge leaving mid-event."""
+
+    deactivate_account: bool = False
+    """When True, also set is_active=False and is_available_for_event=False (debug / forced dropout)."""

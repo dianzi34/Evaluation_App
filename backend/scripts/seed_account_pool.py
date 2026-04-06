@@ -7,6 +7,8 @@ Seed 60 pool accounts for on-site check-in:
 All accounts: judge_role="regular", account_status="available", token_version=0
 Password: 1234 (bcrypt)
 Idempotent: skips existing emails.
+
+Monitor uses the same ``EJP*`` / ``SJP*`` display labels as ``@livesim.local`` seed judges; use ``seed_live_scale_demo.py`` when you need many posters + assigned judges for load testing.
 """
 import sys
 from pathlib import Path

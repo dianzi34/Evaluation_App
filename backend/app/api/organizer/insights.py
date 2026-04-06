@@ -43,12 +43,9 @@ def get_progress(
             .count()
         )
 
-        if submitted_count == 0:
-            poster_status = "red"
-        elif submitted_count < assigned_count:
-            poster_status = "yellow"
-        else:
-            poster_status = "green"
+        # Requirement: only two visual states (red/green).
+        # Green only when ALL assigned judges have submitted; otherwise red.
+        poster_status = "green" if submitted_count == assigned_count and assigned_count > 0 else "red"
 
         result.append(
             ProgressItem(

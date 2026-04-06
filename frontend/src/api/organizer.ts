@@ -1,5 +1,6 @@
 import { apiClient, API_BASE_URL_FULL } from './client';
 import { useAuthStore } from '../store/authStore';
+import type { OrganizerCoverageDTO } from '../types/coverage';
 
 export interface Judge {
   id: number;
@@ -12,6 +13,8 @@ export interface Judge {
   judge_role?: string | null;
   account_status?: string | null;
   checkin_phone?: string | null;
+  /** Event presence: active | left (after organizer "leave" / gap pool release). */
+  judge_presence_status?: string | null;
   created_at: string;
 }
 
@@ -24,35 +27,83 @@ export interface Poster {
   created_at: string;
 }
 
-export interface Assignment {
+export interface GapPoolItem {
+  id: number;
+  poster_id: number;
+  poster_title: string;
+  slot_type: string;
+  status: 'free' | 'reserved';
+  reason: string;
+}
+
+/** GET /organizer/assignments row (with nested poster + judge summaries). */
+export interface OrganizerAssignmentRow {
   id: number;
   poster_id: number;
   judge_id: number;
-  slot_type: 'external' | 'student';
+  slot_type: string;
   is_confirmed: boolean;
-  assignment_type: 'auto' | 'manual';
-  created_at: string;
-  poster: Poster;
-  judge: Judge;
+  assignment_type: string | null;
+  poster: Pick<Poster, 'id' | 'title' | 'category' | 'student_name'>;
+  judge: Pick<Judge, 'id' | 'name' | 'email' | 'judge_type'>;
 }
 
-export interface AssignmentStats {
-  total_posters: number;
-  total_judges: number;
-  external_judges: number;
-  student_judges: number;
-  assignments_made: number;
-  avg_judges_per_poster: number;
-  avg_posters_per_judge: number;
+/** Per assignment slot on the live Speed grid (ordered by assignment created_at). */
+export type MonitorSlotState = 'not_started' | 'in_progress' | 'submitted';
+
+/** Live monitor: per-judge workload + pace (GET /organizer/monitor/judges). */
+export interface MonitorJudgeRow {
+  id: number;
+  display_id: string;
+  name: string;
+  email: string;
+  judge_type: string;
+  judge_role: string | null;
+  assigned_count: number;
+  done_count: number;
+  pending_count: number;
+  checked_in: boolean;
+  checkin_at: string | null;
+  status: 'not_arrived' | 'assigned' | 'slow';
+  avg_minutes_per_score: number | null;
+  minutes_since_last_submit: number | null;
+  /** Padded to meta.slot_columns with trailing `not_started`. */
+  slot_states: MonitorSlotState[];
+  /** Rounded percent: submitted assignments / assigned_count. */
+  progress_pct: number;
 }
 
-export interface ProgressStatus {
-  poster_id: number;
-  poster_title: string;
-  category: string;
-  assigned_judges: number;
-  submitted_count: number;
-  status: 'red' | 'yellow' | 'green';
+export type LiveSessionPhase = 'idle' | 'running' | 'ended';
+
+export interface AssignmentPhaseState {
+  assignment_phase: 1 | 2;
+  phase2_triggered_at: string | null;
+  suggest_trigger_phase2: boolean;
+  suggest_reason: string;
+  checked_in_external: number;
+  checked_in_student: number;
+  confirmed_external: number;
+  confirmed_student: number;
+  rate_external: number;
+  rate_student: number;
+  arrival_threshold: number;
+}
+
+export interface Phase2TriggerResponse {
+  already_triggered: boolean;
+  phase2_triggered_at: string | null;
+  gaps_inserted_this_call: number;
+  reserved_marked: number;
+  assignments_filled_from_gaps: number;
+  suggest_degrade: boolean;
+}
+
+export interface LiveSessionState {
+  started_at: string | null;
+  ends_at: string | null;
+  duration_seconds: number;
+  phase: LiveSessionPhase;
+  unchanged?: boolean;
 }
 
 export type LeaderboardTrackParam = 'research' | 'discovery_seeds';
@@ -136,13 +187,45 @@ export const organizerApi = {
     password: string;
     judge_type: 'external' | 'student';
     is_active: boolean;
+    is_available_for_event: boolean;
   }>): Promise<Judge> => {
     const response = await apiClient.patch<Judge>(`/organizer/judges/${id}`, judge);
     return response.data;
   },
 
+  getAssignments: async (judgeId?: number): Promise<OrganizerAssignmentRow[]> => {
+    const params = judgeId != null ? { judge_id: judgeId } : {};
+    const response = await apiClient.get<OrganizerAssignmentRow[]>('/organizer/assignments', { params });
+    return response.data;
+  },
+
+  getGapPool: async (): Promise<GapPoolItem[]> => {
+    const response = await apiClient.get<GapPoolItem[]>('/organizer/assignments/gap-pool');
+    return response.data;
+  },
+
+  assignFromGapPool: async (gapId: number, judgeId: number): Promise<void> => {
+    await apiClient.post(`/organizer/assignments/gap-pool/${gapId}/assign`, { judge_id: judgeId });
+  },
+
   deleteJudge: async (id: number): Promise<void> => {
     await apiClient.delete(`/organizer/judges/${id}`);
+  },
+
+  /** Judge left event: unsubmitted work → gap pool; optional deactivate account (debug). */
+  judgeLeave: async (
+    id: number,
+    options?: { deactivate_account?: boolean }
+  ): Promise<{
+    gaps_added: number;
+    assignments_removed: number;
+    assignments_filled_from_gaps: number;
+    account_deactivated?: boolean;
+  }> => {
+    const response = await apiClient.post(`/organizer/judges/${id}/leave`, {
+      deactivate_account: Boolean(options?.deactivate_account),
+    });
+    return response.data;
   },
 
   uploadJudgesCSV: async (file: File): Promise<{
@@ -165,43 +248,6 @@ export const organizerApi = {
     return res.json();
   },
 
-  // Assignments
-  getAssignments: async (): Promise<Assignment[]> => {
-    const response = await apiClient.get<Assignment[]>('/organizer/assignments');
-    return response.data;
-  },
-
-  getAssignmentStats: async (): Promise<AssignmentStats> => {
-    const response = await apiClient.get<AssignmentStats>('/organizer/assignments/stats');
-    return response.data;
-  },
-
-  generateAssignments: async (): Promise<{ generated: number; message: string }> => {
-    const response = await apiClient.post<{ generated: number; message: string }>(
-      '/organizer/assignments/generate'
-    );
-    return response.data;
-  },
-
-  confirmAssignments: async (): Promise<{ message: string; confirmed_count: number }> => {
-    const response = await apiClient.post<{ message: string; confirmed_count: number }>(
-      '/organizer/assignments/confirm'
-    );
-    return response.data;
-  },
-
-  createAssignment: async (posterId: number, judgeId: number): Promise<Assignment> => {
-    const response = await apiClient.post<Assignment>('/organizer/assignments', {
-      poster_id: posterId,
-      judge_id: judgeId,
-    });
-    return response.data;
-  },
-
-  deleteAssignment: async (assignmentId: number): Promise<void> => {
-    await apiClient.delete(`/organizer/assignments/${assignmentId}`);
-  },
-
   // Settings: scoring window
   getEvaluationWindow: async (): Promise<{ evaluation_open: boolean }> => {
     const response = await apiClient.get<{ evaluation_open: boolean }>(
@@ -218,10 +264,46 @@ export const organizerApi = {
     return response.data;
   },
 
-  // Progress
-  getProgress: async (category?: string): Promise<ProgressStatus[]> => {
+  getLiveSession: async (): Promise<LiveSessionState> => {
+    const response = await apiClient.get<LiveSessionState>('/organizer/settings/live-session');
+    return response.data;
+  },
+
+  startLiveSession: async (): Promise<LiveSessionState> => {
+    const response = await apiClient.post<LiveSessionState>('/organizer/settings/live-session/start');
+    return response.data;
+  },
+
+  resetLiveSession: async (): Promise<LiveSessionState> => {
+    const response = await apiClient.post<LiveSessionState>('/organizer/settings/live-session/reset');
+    return response.data;
+  },
+
+  getMonitorCoverage: async (category?: string): Promise<OrganizerCoverageDTO> => {
     const params = category ? { category } : {};
-    const response = await apiClient.get<ProgressStatus[]>('/organizer/progress', { params });
+    const response = await apiClient.get<OrganizerCoverageDTO>('/organizer/monitor/coverage', { params });
+    return response.data;
+  },
+
+  getMonitorJudges: async (): Promise<{
+    judges: MonitorJudgeRow[];
+    meta: {
+      slot_columns: number;
+      slow_heuristics_minutes: Record<string, number>;
+      note?: string;
+    };
+  }> => {
+    const response = await apiClient.get('/organizer/monitor/judges');
+    return response.data;
+  },
+
+  getAssignmentPhase: async (): Promise<AssignmentPhaseState> => {
+    const response = await apiClient.get<AssignmentPhaseState>('/organizer/monitor/assignment-phase');
+    return response.data;
+  },
+
+  triggerPhase2: async (): Promise<Phase2TriggerResponse> => {
+    const response = await apiClient.post<Phase2TriggerResponse>('/organizer/phase2/trigger');
     return response.data;
   },
 

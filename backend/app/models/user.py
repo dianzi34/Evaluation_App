@@ -35,7 +35,7 @@ class User(Base):
     role = Column(Enum(UserRole, values_callable=lambda x: [e.value for e in x]), nullable=False)
     judge_type = Column(Enum(JudgeType, values_callable=lambda x: [e.value for e in x]), nullable=True)  # Only for judges: external or student
     is_active = Column(Boolean, default=True)
-    is_available_for_event = Column(Boolean, default=False)  # Check-in: only such judges are included in generate_assignments
+    is_available_for_event = Column(Boolean, default=False)  # Set at check-in; gates judge participation in event flows
     judge_role = Column(String(20), nullable=True)
     account_status = Column(String(20), nullable=True)
     token_version = Column(Integer, nullable=False, default=0)

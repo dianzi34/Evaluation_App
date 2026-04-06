@@ -1,8 +1,9 @@
 email,name,judge_type
-judge_n1@university.edu,Alice,external
-judge_n2@university.edu,Bob,external
-judge_n3@university.edu,Carol,student
-judge_n4@university.edu,Dan,student
-judge_n5@university.edu,Eve,external
-judge_n6@showcase.test,Fay,student
-judge_n7@showcase.test,George,external
+external_judge_01@showcase.test,Dr. Nina Patel,external
+external_judge_02@showcase.test,Dr. Omar Reyes,external
+external_judge_03@showcase.test,Dr. Priya Singh,external
+external_judge_04@showcase.test,Dr. Zach Kim,external
+student_judge_01@showcase.test,Alex Johnson,student
+student_judge_02@showcase.test,Bella Chen,student
+student_judge_03@showcase.test,Carlos Gomez,student
+student_judge_04@showcase.test,Dina Park,student

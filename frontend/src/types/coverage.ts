@@ -17,6 +17,8 @@ export interface CoveragePosterDTO {
   status: CoveragePosterStatus;
   assigned_judges: number;
   submitted_count: number;
+  /** Derived from organizer assignments endpoint. */
+  assigned_judge_ids?: number[];
 }
 
 export interface CoverageJudgeDTO {
@@ -40,6 +42,14 @@ export interface CoverageSummaryDTO {
   checked_in_external: number;
   checked_in_student: number;
   assignment_slots_total: number;
+  /** Pre-event planned external headcount (event_settings; not "checked in only"). */
+  confirmed_external?: number | null;
+  /** Pre-event planned student headcount. */
+  confirmed_student?: number | null;
+  /** Active judge rows, external type (regular + backup). */
+  pool_external_judges?: number;
+  /** Active judge rows, student type (regular + backup). */
+  pool_student_judges?: number;
 }
 
 export interface CoverageSourceMeta {

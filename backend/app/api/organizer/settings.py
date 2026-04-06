@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
@@ -7,13 +7,88 @@ from app.api.dependencies import get_current_organizer
 from app.api.organizer.common import get_or_create_event_setting
 from app.api.organizer.schemas import ActivitySettingsPatch, DegradePostersBody
 from app.core.database import get_db
-from app.models.gap_pool import GapPool
 from app.models.poster import Poster
 from app.models.user import User, UserRole, JudgeType
 from app.services import prd_allocation as prd_alloc
-from app.schemas.organizer import EvaluationWindowResponse, EvaluationWindowUpdate
+from app.schemas.organizer import EvaluationWindowResponse, EvaluationWindowUpdate, LiveSessionResponse
 
 router = APIRouter()
+
+LIVE_SESSION_DURATION = timedelta(hours=3)
+LIVE_SESSION_DURATION_SEC = int(LIVE_SESSION_DURATION.total_seconds())
+
+
+def _start_time_utc(dt: datetime | None) -> datetime | None:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _live_session_payload(es, *, unchanged: bool = False) -> LiveSessionResponse:
+    now = datetime.now(timezone.utc)
+    started = _start_time_utc(es.start_time)
+    if started is None:
+        return LiveSessionResponse(
+            started_at=None,
+            ends_at=None,
+            duration_seconds=LIVE_SESSION_DURATION_SEC,
+            phase="idle",
+            unchanged=unchanged,
+        )
+    ends = started + LIVE_SESSION_DURATION
+    phase = "running" if now < ends else "ended"
+    return LiveSessionResponse(
+        started_at=started,
+        ends_at=ends,
+        duration_seconds=LIVE_SESSION_DURATION_SEC,
+        phase=phase,
+        unchanged=unchanged,
+    )
+
+
+@router.get("/settings/live-session", response_model=LiveSessionResponse)
+def get_live_session(
+    current_user: User = Depends(get_current_organizer),
+    db: Session = Depends(get_db),
+):
+    """Live Monitor clock: started_at + 3h = ends_at (uses event_settings.start_time)."""
+    es = get_or_create_event_setting(db)
+    return _live_session_payload(es)
+
+
+@router.post("/settings/live-session/start", response_model=LiveSessionResponse)
+def start_live_session(
+    current_user: User = Depends(get_current_organizer),
+    db: Session = Depends(get_db),
+):
+    """Begin or restart the 3h window. No-op if a session is currently running (before ends_at)."""
+    es = get_or_create_event_setting(db)
+    now = datetime.now(timezone.utc)
+    started = _start_time_utc(es.start_time)
+    if started is not None:
+        ends = started + LIVE_SESSION_DURATION
+        if now < ends:
+            return _live_session_payload(es, unchanged=True)
+
+    es.start_time = now
+    db.commit()
+    db.refresh(es)
+    return _live_session_payload(es, unchanged=False)
+
+
+@router.post("/settings/live-session/reset", response_model=LiveSessionResponse)
+def reset_live_session(
+    current_user: User = Depends(get_current_organizer),
+    db: Session = Depends(get_db),
+):
+    """Clear the clock (e.g. dry run). Does not affect scoring window or Phase 2."""
+    es = get_or_create_event_setting(db)
+    es.start_time = None
+    db.commit()
+    db.refresh(es)
+    return _live_session_payload(es)
 
 
 @router.get("/settings/evaluation-window", response_model=EvaluationWindowResponse)
@@ -181,25 +256,6 @@ def get_slot_coverage(
             }
         )
     return out
-
-
-@router.get("/gap-pool")
-def list_gap_pool(
-    current_user: User = Depends(get_current_organizer),
-    db: Session = Depends(get_db),
-):
-    rows = db.query(GapPool).order_by(GapPool.id.asc()).all()
-    return [
-        {
-            "id": g.id,
-            "poster_id": g.poster_id,
-            "slot_type": g.slot_type,
-            "status": g.status,
-            "reason": g.reason,
-            "created_at": g.created_at.isoformat() if g.created_at else None,
-        }
-        for g in rows
-    ]
 
 
 @router.get("/arrival-rate")

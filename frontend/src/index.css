@@ -292,3 +292,124 @@ ion-button[fill='clear'][disabled] {
   --padding-bottom: 0;
 }
 
+@keyframes hci-stage-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.28);
+  }
+  50% {
+    box-shadow: 0 0 16px 3px rgba(37, 99, 235, 0.32);
+  }
+}
+
+@keyframes hci-stage-pulse-amber {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(180, 83, 9, 0.28);
+  }
+  50% {
+    box-shadow: 0 0 16px 3px rgba(180, 83, 9, 0.32);
+  }
+}
+
+.hci-assignment-phase-active-p1 {
+  animation: hci-stage-pulse 2.4s ease-in-out infinite;
+}
+
+.hci-assignment-phase-active-p2 {
+  animation: hci-stage-pulse-amber 2.4s ease-in-out infinite;
+}
+
+/* Live Monitor — mock-style control strip */
+.hci-monitor-play-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 16px;
+  border-radius: 8px;
+  border: none;
+  background: #e11d2e;
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  font-family: var(--hci-ui-font, system-ui, sans-serif);
+}
+
+.hci-monitor-play-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.hci-monitor-speed-group {
+  display: inline-flex;
+  border-radius: 8px;
+  border: 1px solid #d4d4d8;
+  overflow: hidden;
+  background: #fafafa;
+}
+
+.hci-monitor-speed-btn {
+  padding: 6px 12px;
+  border: none;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 700;
+  color: #52525b;
+  cursor: pointer;
+  font-family: var(--hci-ui-font, system-ui, sans-serif);
+}
+
+.hci-monitor-speed-btn-on {
+  background: #e4e4e7;
+  color: #18181b;
+}
+
+.hci-monitor-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 2px solid #b91c1c;
+  background: #fff;
+  color: #b91c1c;
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+  font-family: var(--hci-ui-font, system-ui, sans-serif);
+}
+
+.hci-monitor-reset-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.hci-monitor-trigger-s2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #d4d4d8;
+  background: #fff;
+  color: #18181b;
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+  font-family: var(--hci-ui-font, system-ui, sans-serif);
+  box-shadow: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.hci-monitor-trigger-s2:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.hci-organizer-monitor-content {
+  --padding-start: 0;
+  --padding-end: 0;
+}
+

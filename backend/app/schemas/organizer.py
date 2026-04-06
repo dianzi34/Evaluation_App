@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel
 from typing import Literal
 
@@ -52,3 +54,30 @@ class EvaluationWindowResponse(BaseModel):
 class EvaluationWindowUpdate(BaseModel):
     """PATCH /organizer/settings/evaluation-window"""
     evaluation_open: bool
+
+
+class AssignmentPhaseResponse(BaseModel):
+    """Live monitor: PRD assignment stage + when to trigger Phase 2."""
+
+    assignment_phase: Literal[1, 2]
+    phase2_triggered_at: datetime | None = None
+    suggest_trigger_phase2: bool = False
+    suggest_reason: str = ""
+    checked_in_external: int = 0
+    checked_in_student: int = 0
+    confirmed_external: int = 0
+    confirmed_student: int = 0
+    rate_external: float = 0.0
+    rate_student: float = 0.0
+    arrival_threshold: float = 0.8
+
+
+class LiveSessionResponse(BaseModel):
+    """GET/POST live monitor clock: trigger time + fixed 3h window (stored as event_settings.start_time)."""
+
+    started_at: datetime | None = None
+    ends_at: datetime | None = None
+    duration_seconds: int = 10800
+    phase: Literal["idle", "running", "ended"]
+    unchanged: bool = False
+    """True when POST /live-session/start was a no-op because a running session already exists."""

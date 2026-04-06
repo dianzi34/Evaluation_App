@@ -11,7 +11,6 @@ import {
   IonInput,
   IonItem,
   IonLabel,
-  IonList,
   IonModal,
   IonPage,
   IonSelect,
@@ -21,9 +20,11 @@ import {
   useIonToast,
 } from '@ionic/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { add, create, search, trash, cloudUpload, refreshOutline } from 'ionicons/icons';
-import { useState } from 'react';
-import { organizerApi, Judge } from '../../api/organizer';
+import { add, create, search, trash, cloudUpload, refreshOutline, bugOutline } from 'ionicons/icons';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useHistory, useLocation } from 'react-router-dom';
+import { organizerApi, Judge, type OrganizerAssignmentRow, type GapPoolItem } from '../../api/organizer';
+import { useJudgeDropoutMutation } from '../../hooks/useJudgeDropoutMutation';
 import { BackButton } from '../../components/navigation/BackButton';
 import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 
@@ -43,7 +44,140 @@ function accountStatusColor(status?: string | null): string {
   return '#92949c';
 }
 
+function canMarkJudgeLeft(j: Judge): boolean {
+  return j.judge_presence_status !== 'left';
+}
+
+function buildPosterDisplayIndex(assignments: OrganizerAssignmentRow[]): Map<number, number> {
+  const ids = [...new Set(assignments.map((a) => a.poster_id))].sort((a, b) => a - b);
+  const m = new Map<number, number>();
+  ids.forEach((id, i) => m.set(id, i + 1));
+  return m;
+}
+
+function groupAssignmentsByJudge(rows: OrganizerAssignmentRow[]): Map<number, OrganizerAssignmentRow[]> {
+  const m = new Map<number, OrganizerAssignmentRow[]>();
+  for (const a of rows) {
+    const list = m.get(a.judge_id) ?? [];
+    list.push(a);
+    m.set(a.judge_id, list);
+  }
+  for (const [k, list] of m) {
+    list.sort((x, y) => x.poster_id - y.poster_id || x.id - y.id);
+    m.set(k, list);
+  }
+  return m;
+}
+
+const panelShell: CSSProperties = {
+  border: '1px solid #e4e4e7',
+  borderRadius: 10,
+  background: '#fafafa',
+  minWidth: 0,
+  flex: '1 1 280px',
+};
+
+function JudgePersonalForm({
+  judge,
+  onSave,
+  saving,
+}: {
+  judge: Judge;
+  onSave: (payload: {
+    name: string;
+    password?: string;
+    judge_type: 'external' | 'student' | null;
+    is_active: boolean;
+    is_available_for_event: boolean;
+  }) => void;
+  saving: boolean;
+}) {
+  const [name, setName] = useState(judge.name);
+  const [password, setPassword] = useState('');
+  const [judgeType, setJudgeType] = useState<'external' | 'student' | ''>(
+    judge.judge_type ?? ''
+  );
+  const [isActive, setIsActive] = useState(judge.is_active);
+  const [checkedIn, setCheckedIn] = useState(judge.is_available_for_event ?? false);
+
+  useEffect(() => {
+    setName(judge.name);
+    setPassword('');
+    setJudgeType(judge.judge_type ?? '');
+    setIsActive(judge.is_active);
+    setCheckedIn(judge.is_available_for_event ?? false);
+  }, [judge.id, judge.name, judge.judge_type, judge.is_active, judge.is_available_for_event]);
+
+  return (
+    <div>
+      <p style={{ fontSize: 12, color: 'var(--ion-color-medium, #666)', marginTop: 0 }}>
+        <strong>Email</strong> (read-only): {judge.email}
+      </p>
+      <IonItem lines="full">
+        <IonLabel position="stacked">Name</IonLabel>
+        <IonInput value={name} onIonInput={(e) => setName(e.detail.value ?? '')} />
+      </IonItem>
+      <IonItem lines="full">
+        <IonLabel position="stacked">New password</IonLabel>
+        <IonInput
+          type="password"
+          value={password}
+          placeholder="Leave blank to keep"
+          onIonInput={(e) => setPassword(e.detail.value ?? '')}
+        />
+      </IonItem>
+      <IonItem lines="full">
+        <IonLabel position="stacked">Judge type</IonLabel>
+        <IonSelect
+          value={judgeType}
+          placeholder="Not set"
+          onIonChange={(e) => setJudgeType((e.detail.value as 'external' | 'student' | '') ?? '')}
+        >
+          <IonSelectOption value="">Not set</IonSelectOption>
+          <IonSelectOption value="external">External</IonSelectOption>
+          <IonSelectOption value="student">Student</IonSelectOption>
+        </IonSelect>
+      </IonItem>
+      <IonItem lines="full">
+        <IonLabel>Account active</IonLabel>
+        <IonCheckbox checked={isActive} onIonChange={(e) => setIsActive(Boolean(e.detail.checked))} />
+      </IonItem>
+      <IonItem lines="full">
+        <IonLabel>Checked in for event</IonLabel>
+        <IonCheckbox checked={checkedIn} onIonChange={(e) => setCheckedIn(Boolean(e.detail.checked))} />
+      </IonItem>
+      <p style={{ fontSize: 12, margin: '8px 0 4px' }}>
+        <strong>Account status:</strong>{' '}
+        <span style={{ color: accountStatusColor(judge.account_status), fontWeight: 600 }}>
+          {accountStatusLabel(judge.account_status)}
+        </span>
+      </p>
+      <p style={{ fontSize: 12, margin: '0 0 12px' }}>
+        <strong>Check-in phone:</strong> {judge.checkin_phone || '—'}
+      </p>
+      <IonButton
+        expand="block"
+        disabled={saving}
+        onClick={() => {
+          onSave({
+            name: name.trim() || judge.name,
+            password: password.trim() || undefined,
+            judge_type: judgeType === '' ? null : judgeType,
+            is_active: isActive,
+            is_available_for_event: checkedIn,
+          });
+        }}
+      >
+        {saving ? 'Saving…' : 'Save personal info'}
+      </IonButton>
+    </div>
+  );
+}
+
 export const OrganizerJudges: React.FC = () => {
+  const history = useHistory();
+  const location = useLocation<{ focusJudgeLeave?: boolean }>();
+  const incidentAnchorRef = useRef<HTMLDivElement | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [judgeTypeFilter, setJudgeTypeFilter] = useState<string>('');
   const [showAddModal, setShowAddModal] = useState(false);
@@ -64,8 +198,33 @@ export const OrganizerJudges: React.FC = () => {
     is_available_for_event: false,
   });
   const [csvFile, setCsvFile] = useState<File | null>(null);
+  /** Per judge: which panels are expanded (default both true). */
+  const [panelExpanded, setPanelExpanded] = useState<
+    Record<number, { personal?: boolean; assignments?: boolean }>
+  >({});
   const [present] = useIonToast();
+  const [dragOverJudgeId, setDragOverJudgeId] = useState<number | null>(null);
+  const [gapSelections, setGapSelections] = useState<Record<number, number>>({});
   const queryClient = useQueryClient();
+  const judgeLeaveMutation = useJudgeDropoutMutation();
+
+  const assignFromGapMutation = useMutation({
+    mutationFn: ({ gapId, judgeId }: { gapId: number; judgeId: number }) =>
+      organizerApi.assignFromGapPool(gapId, judgeId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['organizer', 'gap-pool'] });
+      queryClient.invalidateQueries({ queryKey: ['organizer', 'assignments'] });
+      queryClient.invalidateQueries({ queryKey: ['judges'] });
+      present({ message: 'Assigned from gap pool', duration: 2000, color: 'success' });
+    },
+    onError: (error: any) => {
+      present({
+        message: error.response?.data?.detail || 'Assignment failed',
+        duration: 3000,
+        color: 'danger',
+      });
+    },
+  });
 
   const searchKey = searchTerm ?? '';
   const typeKey = judgeTypeFilter ?? '';
@@ -82,10 +241,58 @@ export const OrganizerJudges: React.FC = () => {
   });
   const judges = judgesData ?? [];
 
+  const {
+    data: assignmentsData,
+    isLoading: assignmentsLoading,
+    refetch: refetchAssignments,
+  } = useQuery({
+    queryKey: ['organizer', 'assignments'],
+    queryFn: () => organizerApi.getAssignments(),
+  });
+
+  const {
+    data: gapPoolData,
+    isLoading: gapPoolLoading,
+    refetch: refetchGapPool,
+  } = useQuery({
+    queryKey: ['organizer', 'gap-pool'],
+    queryFn: () => organizerApi.getGapPool(),
+  });
+  const gapPool = gapPoolData ?? [];
+  const allAssignments = assignmentsData ?? [];
+
+  const posterDisplayIndex = useMemo(() => buildPosterDisplayIndex(allAssignments), [allAssignments]);
+  const assignmentsByJudge = useMemo(() => groupAssignmentsByJudge(allAssignments), [allAssignments]);
+
+  const isPersonalOpen = (judgeId: number) => panelExpanded[judgeId]?.personal !== false;
+  const isAssignmentsOpen = (judgeId: number) => panelExpanded[judgeId]?.assignments !== false;
+
+  const togglePersonal = (judgeId: number) => {
+    setPanelExpanded((prev) => {
+      const cur = prev[judgeId]?.personal !== false;
+      return { ...prev, [judgeId]: { ...prev[judgeId], personal: !cur } };
+    });
+  };
+
+  const toggleAssignmentsPanel = (judgeId: number) => {
+    setPanelExpanded((prev) => {
+      const cur = prev[judgeId]?.assignments !== false;
+      return { ...prev, [judgeId]: { ...prev[judgeId], assignments: !cur } };
+    });
+  };
+
+  useEffect(() => {
+    if (location.state?.focusJudgeLeave && incidentAnchorRef.current) {
+      incidentAnchorRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      history.replace({ pathname: '/organizer/judges', state: {} });
+    }
+  }, [location.state, history]);
+
   const createMutation = useMutation({
     mutationFn: organizerApi.createJudge,
     onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ['judges'] });
+      queryClient.invalidateQueries({ queryKey: ['organizer', 'assignments'] });
       await queryClient.refetchQueries({ queryKey: ['judges'] });
       setShowAddModal(false);
       setFormData({ email: '', name: '', password: '', judge_type: 'external' });
@@ -98,12 +305,15 @@ export const OrganizerJudges: React.FC = () => {
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: any }) => organizerApi.updateJudge(id, data),
-    onSuccess: async () => {
+    onSuccess: async (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['judges'] });
+      queryClient.invalidateQueries({ queryKey: ['organizer', 'assignments'] });
       await queryClient.refetchQueries({ queryKey: ['judges'] });
-      setShowEditModal(false);
-      setSelectedJudge(null);
-      setEditFormData({ name: '', password: '', judge_type: null, is_active: true, is_available_for_event: false });
+      if (selectedJudge && selectedJudge.id === variables.id) {
+        setShowEditModal(false);
+        setSelectedJudge(null);
+        setEditFormData({ name: '', password: '', judge_type: null, is_active: true, is_available_for_event: false });
+      }
       present({ message: 'Judge updated successfully', duration: 2000, color: 'success' });
     },
     onError: (error: any) => {
@@ -115,6 +325,7 @@ export const OrganizerJudges: React.FC = () => {
     mutationFn: organizerApi.deleteJudge,
     onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ['judges'] });
+      queryClient.invalidateQueries({ queryKey: ['organizer', 'assignments'] });
       await queryClient.refetchQueries({ queryKey: ['judges'] });
       present({ message: 'Judge deleted successfully', duration: 2000, color: 'success' });
     },
@@ -127,6 +338,7 @@ export const OrganizerJudges: React.FC = () => {
     mutationFn: organizerApi.uploadJudgesCSV,
     onSuccess: async (data) => {
       queryClient.invalidateQueries({ queryKey: ['judges'] });
+      queryClient.invalidateQueries({ queryKey: ['organizer', 'assignments'] });
       await queryClient.refetchQueries({ queryKey: ['judges'] });
       setShowUploadModal(false);
       setCsvFile(null);
@@ -172,6 +384,23 @@ export const OrganizerJudges: React.FC = () => {
     if (window.confirm(`Are you sure you want to delete judge "${judge.name}"?`)) {
       deleteMutation.mutate(judge.id);
     }
+  };
+
+  const handleMarkJudgeLeft = (judge: Judge, afterSuccess?: () => void) => {
+    const ok = window.confirm(
+      `Mark "${judge.name}" as left mid-event?\n\n` +
+        '• Finished scores stay saved\n' +
+        '• Unfinished assignments → gap pool\n' +
+        '• Account set inactive; check-in cleared\n' +
+        '• System tries to refill gaps from other judges\n\n' +
+        'Continue?'
+    );
+    if (!ok) return;
+    judgeLeaveMutation.mutate(judge.id, {
+      onSuccess: () => {
+        afterSuccess?.();
+      },
+    });
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -237,7 +466,28 @@ export const OrganizerJudges: React.FC = () => {
           </IonItem>
         </div>
 
+        {/* Incident: anchor for dashboard / assignments deep-link */}
+        <div ref={incidentAnchorRef} id="judge-leave-tools" className="mb-4">
+          <details
+            style={{
+              border: '1px solid var(--ion-color-warning-shade, #e0ac08)',
+              borderRadius: 8,
+              padding: '8px 12px',
+              background: 'var(--ion-color-light, #f4f5f8)',
+            }}
+          >
+            <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 14 }}>
+              Judge left mid-event (gap pool)
+            </summary>
+            <p style={{ fontSize: 13, color: 'var(--ion-color-medium, #666)', margin: '10px 0 0' }}>
+              Use <strong>Mark left (gap pool)</strong> on a judge card (or in Edit). Unfinished work is released to the
+              gap pool; submitted scores are kept. Calling again after the judge is already marked left has no effect.
+            </p>
+          </details>
+        </div>
+
         {/* Action Buttons */}
+
         <div className="flex flex-wrap gap-2 mb-4">
           <IonButton expand="block" onClick={handleAdd}>
             <IonIcon icon={add} slot="start" />
@@ -247,31 +497,238 @@ export const OrganizerJudges: React.FC = () => {
             <IonIcon icon={cloudUpload} slot="start" />
             Upload CSV
           </IonButton>
-          <IonButton expand="block" fill="outline" onClick={() => refetch()} disabled={isLoading}>
+          <IonButton
+            expand="block"
+            fill="outline"
+            onClick={() => {
+              void refetch();
+              void refetchAssignments();
+              void refetchGapPool();
+            }}
+            disabled={isLoading}
+          >
             <IonIcon icon={refreshOutline} slot="start" />
-            Refresh List
+            Refresh list & assignments
           </IonButton>
         </div>
+
+        {/* Gap Pool Panel */}
+        <details
+          style={{
+            border: '1px solid #fbbf24',
+            borderRadius: 8,
+            marginBottom: 16,
+            background: '#fffbeb',
+            overflow: 'hidden',
+          }}
+          open={gapPool.length > 0}
+        >
+          <summary
+            style={{
+              cursor: 'pointer',
+              padding: '10px 14px',
+              fontWeight: 600,
+              fontSize: 14,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              listStyle: 'none',
+            }}
+          >
+            <span
+              style={{
+                background: gapPool.length > 0 ? '#f59e0b' : '#d1d5db',
+                color: '#fff',
+                borderRadius: 10,
+                padding: '1px 8px',
+                fontSize: 12,
+                fontWeight: 700,
+              }}
+            >
+              {gapPoolLoading ? '…' : gapPool.length}
+            </span>
+            Gap Pool — unassigned poster slots
+          </summary>
+          <div style={{ padding: '8px 14px 14px' }}>
+            {gapPoolLoading ? (
+              <p style={{ fontSize: 13, color: '#666', margin: 0 }}>Loading…</p>
+            ) : gapPool.length === 0 ? (
+              <p style={{ fontSize: 13, color: '#6b7280', margin: 0 }}>No unassigned slots — gap pool is empty.</p>
+            ) : (
+              <>
+                {(['external', 'student'] as const).map((track) => {
+                  const items = gapPool.filter((g) => g.slot_type === track);
+                  if (items.length === 0) return null;
+                  const eligibleJudges = judges.filter((j) => j.judge_type === track);
+                  return (
+                    <div key={track} style={{ marginBottom: 12 }}>
+                      <p style={{ fontSize: 12, fontWeight: 700, margin: '0 0 6px', textTransform: 'uppercase', color: '#78350f' }}>
+                        {track} ({items.length})
+                      </p>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {items.map((g) => {
+                          const selectedJudgeId = gapSelections[g.id];
+                          const isPending = assignFromGapMutation.isPending;
+                          return (
+                            <div
+                              key={g.id}
+                              draggable
+                              onDragStart={(e) => {
+                                e.dataTransfer.setData('gapId', String(g.id));
+                                e.dataTransfer.setData('slotType', g.slot_type);
+                                e.dataTransfer.effectAllowed = 'move';
+                              }}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 8,
+                                padding: '6px 10px',
+                                borderRadius: 6,
+                                background: g.status === 'free' ? '#fef9c3' : '#e0e7ff',
+                                border: `1px solid ${g.status === 'free' ? '#fcd34d' : '#a5b4fc'}`,
+                                cursor: 'grab',
+                              }}
+                            >
+                              {/* Poster info */}
+                              <span style={{ fontSize: 12, fontWeight: 600, minWidth: 0, flex: '0 0 auto', color: '#78350f' }}>
+                                #{g.poster_id}
+                              </span>
+                              <span style={{ fontSize: 12, flex: '1 1 0', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {g.poster_title}
+                              </span>
+                              {/* Judge selector */}
+                              <select
+                                value={selectedJudgeId ?? ''}
+                                onChange={(e) =>
+                                  setGapSelections((prev) => ({ ...prev, [g.id]: Number(e.target.value) }))
+                                }
+                                onClick={(e) => e.stopPropagation()}
+                                style={{
+                                  fontSize: 12,
+                                  padding: '2px 4px',
+                                  borderRadius: 4,
+                                  border: '1px solid #d1d5db',
+                                  background: '#fff',
+                                  flex: '0 0 auto',
+                                  maxWidth: 160,
+                                }}
+                              >
+                                <option value="">— assign to —</option>
+                                {eligibleJudges.map((j) => (
+                                  <option key={j.id} value={j.id}>
+                                    {j.name}
+                                  </option>
+                                ))}
+                              </select>
+                              {/* Assign button */}
+                              <button
+                                disabled={!selectedJudgeId || isPending}
+                                onClick={() => {
+                                  if (!selectedJudgeId) return;
+                                  assignFromGapMutation.mutate(
+                                    { gapId: g.id, judgeId: selectedJudgeId },
+                                    {
+                                      onSuccess: () =>
+                                        setGapSelections((prev) => {
+                                          const next = { ...prev };
+                                          delete next[g.id];
+                                          return next;
+                                        }),
+                                    }
+                                  );
+                                }}
+                                style={{
+                                  fontSize: 12,
+                                  padding: '3px 10px',
+                                  borderRadius: 4,
+                                  border: 'none',
+                                  background: selectedJudgeId ? '#f59e0b' : '#e5e7eb',
+                                  color: selectedJudgeId ? '#fff' : '#9ca3af',
+                                  cursor: selectedJudgeId ? 'pointer' : 'not-allowed',
+                                  fontWeight: 600,
+                                  flex: '0 0 auto',
+                                }}
+                              >
+                                Assign
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </>
+            )}
+          </div>
+        </details>
 
         {/* Total count */}
         <p className="text-gray-600 mb-2">
           Total: {isLoading ? '—' : judges.length} judge{judges.length === 1 ? '' : 's'}
         </p>
 
-        {/* Judge List */}
+        {/* Judge List — use a plain stack; IonList is for IonItem rows and can hide nested cards on some builds */}
         {isLoading ? (
           <p>Loading judges...</p>
         ) : judges && judges.length > 0 ? (
-          <IonList>
+          <div className="space-y-4">
+            <IonCard color="warning">
+              <IonCardContent style={{ paddingTop: 12, paddingBottom: 12 }}>
+                <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45 }}>
+                  <strong>Judge left mid-event?</strong> Each judge card has a full-width orange button:{' '}
+                  <strong>Mark left → gap pool</strong> (also inside <strong>Edit</strong>). Submitted scores stay;
+                  unfinished work goes to the gap pool.
+                </p>
+              </IonCardContent>
+            </IonCard>
             {judges.map((judge) => {
               return (
-                <IonCard key={judge.id}>
+                <IonCard
+                  key={judge.id}
+                  onDragOver={(e) => {
+                    const slotType = e.dataTransfer.types.includes('slottype')
+                      ? e.dataTransfer.getData('slottype')
+                      : null;
+                    // allow drop only for matching judge_type (checked on drop)
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    setDragOverJudgeId(judge.id);
+                  }}
+                  onDragLeave={() => setDragOverJudgeId(null)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragOverJudgeId(null);
+                    const gapId = Number(e.dataTransfer.getData('gapId'));
+                    const slotType = e.dataTransfer.getData('slotType');
+                    if (!gapId) return;
+                    if (slotType && judge.judge_type && slotType !== judge.judge_type) {
+                      present({
+                        message: `Cannot assign: gap slot is '${slotType}' but judge is '${judge.judge_type}'`,
+                        duration: 3000,
+                        color: 'warning',
+                      });
+                      return;
+                    }
+                    assignFromGapMutation.mutate({ gapId, judgeId: judge.id });
+                  }}
+                  style={
+                    dragOverJudgeId === judge.id
+                      ? { outline: '2px solid #f59e0b', boxShadow: '0 0 0 4px #fde68a' }
+                      : undefined
+                  }
+                >
                   <IonCardHeader>
                     <IonCardTitle>
                       {judge.name}
                       {judge.judge_role === 'backup' && (
                         <span style={{ marginLeft: 8, fontSize: 12, background: '#ffc409', color: '#000', padding: '2px 6px', borderRadius: 4 }}>
                           Backup
+                        </span>
+                      )}
+                      {judge.judge_presence_status === 'left' && (
+                        <span style={{ marginLeft: 8, fontSize: 12, background: '#92949c', color: '#fff', padding: '2px 6px', borderRadius: 4 }}>
+                          Left event
                         </span>
                       )}
                     </IonCardTitle>
@@ -287,12 +744,74 @@ export const OrganizerJudges: React.FC = () => {
                       </span>
                     </p>
                     <p><strong>Check-in Phone: </strong>{judge.checkin_phone || '-'}</p>
-                    <div className="flex gap-2 mt-4" style={{ flexWrap: 'wrap' }}>
-                      <IonButton size="small" onClick={() => handleEdit(judge)}>
+
+                    {/* Assignments panel */}
+                    <div style={{ marginTop: 12, border: '1px solid #e4e4e7', borderRadius: 8, overflow: 'hidden' }}>
+                      <button
+                        onClick={() => toggleAssignmentsPanel(judge.id)}
+                        style={{
+                          width: '100%',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          padding: '8px 12px',
+                          background: '#f4f5f8',
+                          border: 'none',
+                          cursor: 'pointer',
+                          fontSize: 13,
+                          fontWeight: 600,
+                        }}
+                      >
+                        <span>Assigned Posters ({(assignmentsByJudge.get(judge.id) ?? []).length})</span>
+                        <span>{isAssignmentsOpen(judge.id) ? '▲' : '▼'}</span>
+                      </button>
+                      {isAssignmentsOpen(judge.id) && (
+                        <div style={{ padding: '10px 12px' }}>
+                          {assignmentsLoading ? (
+                            <p style={{ fontSize: 12, color: '#666', margin: 0 }}>Loading…</p>
+                          ) : (assignmentsByJudge.get(judge.id) ?? []).length === 0 ? (
+                            <p style={{ fontSize: 12, color: '#999', margin: 0 }}>No assignments yet</p>
+                          ) : (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                              {(assignmentsByJudge.get(judge.id) ?? []).map((a) => (
+                                <span
+                                  key={a.id}
+                                  style={{
+                                    fontSize: 12,
+                                    padding: '3px 8px',
+                                    borderRadius: 4,
+                                    background: a.is_confirmed ? '#d1fae5' : '#fef9c3',
+                                    color: a.is_confirmed ? '#065f46' : '#854d0e',
+                                    border: `1px solid ${a.is_confirmed ? '#6ee7b7' : '#fde68a'}`,
+                                  }}
+                                >
+                                  Poster #{posterDisplayIndex.get(a.poster_id) ?? a.poster_id}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <IonButton
+                      expand="block"
+                      color="warning"
+                      fill="solid"
+                      className="ion-margin-top"
+                      disabled={judgeLeaveMutation.isPending || !canMarkJudgeLeft(judge)}
+                      title={!canMarkJudgeLeft(judge) ? 'Already marked left' : undefined}
+                      onClick={() => handleMarkJudgeLeft(judge)}
+                    >
+                      <IonIcon icon={bugOutline} slot="start" />
+                      Mark left → gap pool
+                    </IonButton>
+                    <div className="flex gap-2 mt-2" style={{ flexWrap: 'wrap' }}>
+                      <IonButton size="small" fill="outline" onClick={() => handleEdit(judge)}>
                         <IonIcon icon={create} slot="start" />
                         Edit
                       </IonButton>
-                      <IonButton size="small" color="danger" onClick={() => handleDelete(judge)}>
+                      <IonButton size="small" color="danger" fill="outline" onClick={() => handleDelete(judge)}>
                         <IonIcon icon={trash} slot="start" />
                         Delete
                       </IonButton>
@@ -301,7 +820,7 @@ export const OrganizerJudges: React.FC = () => {
                 </IonCard>
               );
             })}
-          </IonList>
+          </div>
         ) : (
           <IonCard>
             <IonCardContent>
@@ -392,6 +911,29 @@ export const OrganizerJudges: React.FC = () => {
                 <IonLabel>Checked in for event</IonLabel>
                 <IonCheckbox checked={editFormData.is_available_for_event} onIonChange={(e) => setEditFormData({ ...editFormData, is_available_for_event: e.detail.checked })} />
               </IonItem>
+              {selectedJudge && (
+                <div className="ion-margin-top ion-padding-top" style={{ borderTop: '1px solid var(--ion-color-light-shade, #d7d8da)' }}>
+                  <p style={{ fontSize: 12, color: 'var(--ion-color-medium, #666)', marginTop: 0 }}>
+                    Incident: mark this judge as left — unfinished assignments go to the gap pool; account deactivated.
+                  </p>
+                  <IonButton
+                    expand="block"
+                    color="warning"
+                    fill="outline"
+                    type="button"
+                    disabled={judgeLeaveMutation.isPending || !canMarkJudgeLeft(selectedJudge)}
+                    onClick={() =>
+                      handleMarkJudgeLeft(selectedJudge, () => {
+                        setShowEditModal(false);
+                        setSelectedJudge(null);
+                      })
+                    }
+                  >
+                    <IonIcon icon={bugOutline} slot="start" />
+                    Mark left → gap pool
+                  </IonButton>
+                </div>
+              )}
               <IonButton expand="block" type="submit" disabled={updateMutation.isPending} className="mt-4">
                 {updateMutation.isPending ? 'Updating...' : 'Update Judge'}
               </IonButton>

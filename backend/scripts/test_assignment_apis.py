@@ -40,9 +40,6 @@ def main():
     endpoints = [
         ("GET", "/api/organizer/assignments", None),
         ("GET", "/api/organizer/assignments/stats", None),
-        ("POST", "/api/organizer/assignments/generate", None),
-        ("GET", "/api/organizer/assignments", None),
-        ("GET", "/api/organizer/assignments/stats", None),
         ("POST", "/api/organizer/assignments/confirm", None),
         ("POST", "/api/organizer/assignments", {"poster_id": 1, "judge_id": 5}),
     ]

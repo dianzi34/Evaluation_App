@@ -48,7 +48,10 @@ async def upload_posters_csv(
     current_user: User = Depends(get_current_organizer),
     db: Session = Depends(get_db),
 ):
-    """CSV 批量导入海报：title, category, student_name 列必需。"""
+    """CSV 批量导入海报：title, category, student_name 列必需。
+
+    行顺序即插入顺序；``id`` 由数据库自增分配，CSV 中无 id 列（与 seed 脚本相同）。
+    """
     content = await file.read()
     try:
         text = content.decode("utf-8-sig")

@@ -1,13 +1,13 @@
-import math
-from datetime import datetime, timezone
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session, joinedload
+from pydantic import BaseModel
 
 from app.api.dependencies import get_current_organizer
 from app.core.database import get_db
 from app.models.assignment import Assignment
+from app.models.gap_pool import GapPool
 from app.models.poster import Poster
 from app.models.user import User, UserRole, JudgeType
 from app.schemas.assignment import (
@@ -20,6 +20,86 @@ from app.schemas.assignment import (
 )
 
 router = APIRouter()
+
+
+class GapPoolItem(BaseModel):
+    id: int
+    poster_id: int
+    poster_title: str
+    slot_type: str
+    status: str
+    reason: str
+
+    class Config:
+        from_attributes = True
+
+
+@router.get("/assignments/gap-pool", response_model=List[GapPoolItem])
+def get_gap_pool(
+    current_user: User = Depends(get_current_organizer),
+    db: Session = Depends(get_db),
+):
+    """Return all gap-pool rows (free + reserved) with poster title."""
+    rows = db.query(GapPool).options(joinedload(GapPool.poster)).order_by(GapPool.poster_id, GapPool.slot_type).all()
+    return [
+        GapPoolItem(
+            id=r.id,
+            poster_id=r.poster_id,
+            poster_title=r.poster.title if r.poster else f"Poster {r.poster_id}",
+            slot_type=r.slot_type,
+            status=r.status,
+            reason=r.reason,
+        )
+        for r in rows
+    ]
+
+
+class GapAssignBody(BaseModel):
+    judge_id: int
+
+
+@router.post("/assignments/gap-pool/{gap_id}/assign", response_model=AssignmentResponse)
+def assign_from_gap_pool(
+    gap_id: int,
+    body: GapAssignBody,
+    current_user: User = Depends(get_current_organizer),
+    db: Session = Depends(get_db),
+):
+    """Manually assign a gap-pool slot to a judge and remove the gap row."""
+    gap = db.query(GapPool).filter(GapPool.id == gap_id).first()
+    if not gap:
+        raise HTTPException(status_code=404, detail="Gap pool item not found")
+
+    judge = db.query(User).filter(User.id == body.judge_id, User.role == UserRole.JUDGE).first()
+    if not judge:
+        raise HTTPException(status_code=404, detail="Judge not found")
+
+    judge_type_val = judge.judge_type.value if judge.judge_type else None
+    if judge_type_val != gap.slot_type:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Slot type mismatch: gap requires '{gap.slot_type}' but judge is '{judge_type_val}'",
+        )
+
+    dup = db.query(Assignment).filter(
+        Assignment.poster_id == gap.poster_id,
+        Assignment.judge_id == body.judge_id,
+    ).first()
+    if dup:
+        raise HTTPException(status_code=400, detail="Judge is already assigned to this poster")
+
+    assignment = Assignment(
+        poster_id=gap.poster_id,
+        judge_id=body.judge_id,
+        slot_type=gap.slot_type,
+        assignment_type="manual",
+        is_confirmed=False,
+    )
+    db.add(assignment)
+    db.delete(gap)
+    db.commit()
+    db.refresh(assignment)
+    return assignment
 
 
 @router.get("/assignments", response_model=List[AssignmentWithDetails])
@@ -115,130 +195,6 @@ def create_assignment_manual(
     db.commit()
     db.refresh(assignment)
     return assignment
-
-
-@router.post("/assignments/generate")
-def generate_assignments(
-    current_user: User = Depends(get_current_organizer), db: Session = Depends(get_db)
-):
-    """Auto-assign: 3 external + 2 student per poster (pool judges only: judge_role=regular)."""
-    _NULL_CHECKIN_SORT = datetime.max.replace(tzinfo=timezone.utc)
-
-    def _by_checkin(judges_list: list) -> list:
-        return sorted(
-            judges_list,
-            key=lambda j: (
-                j.checkin_at if j.checkin_at is not None else _NULL_CHECKIN_SORT,
-                j.id,
-            ),
-        )
-
-    posters = db.query(Poster).all()
-    judges = (
-        db.query(User)
-        .filter(
-            User.role == UserRole.JUDGE,
-            User.judge_type.isnot(None),
-            User.judge_role == "regular",
-            User.account_status == "assigned",
-            User.is_available_for_event.is_(True),
-        )
-        .all()
-    )
-    external_judges = [j for j in judges if j.judge_type == JudgeType.EXTERNAL]
-    student_judges = [j for j in judges if j.judge_type == JudgeType.STUDENT]
-
-    if not posters:
-        raise HTTPException(status_code=400, detail="No posters to assign")
-    if not judges:
-        raise HTTPException(
-            status_code=400,
-            detail="No judges available. Ensure judges have judge_type set and have checked in (is_available_for_event).",
-        )
-
-    ext_sorted = _by_checkin(external_judges)
-    stu_sorted = _by_checkin(student_judges)
-    n_e, n_s = len(ext_sorted), len(stu_sorted)
-    if n_e < 3:
-        raise HTTPException(
-            status_code=400,
-            detail="Need at least 3 checked-in external judges (3 external slots per poster).",
-        )
-    if n_s < 2:
-        raise HTTPException(
-            status_code=400,
-            detail="Need at least 2 checked-in student judges (2 student slots per poster).",
-        )
-
-    posters_sorted = sorted(posters, key=lambda p: p.id)
-    p_count = len(posters_sorted)
-    chunk_e = max(1, math.ceil(p_count / n_e))
-    chunk_s = max(1, math.ceil(p_count / n_s))
-
-    db.query(Assignment).delete()
-    db.commit()
-
-    external_per_poster = 3
-    student_per_poster = 2
-    total_created = 0
-
-    for pos, poster in enumerate(posters_sorted):
-        b_e = pos // chunk_e
-        b_s = pos // chunk_s
-        assigned_ids: set[int] = set()
-
-        for k in range(external_per_poster):
-            j = ext_sorted[(b_e + k) % n_e]
-            if j.id in assigned_ids:
-                db.rollback()
-                raise HTTPException(
-                    status_code=400,
-                    detail="External judge pool too small for distinct assignments on this poster (need ≥3 external).",
-                )
-            assigned_ids.add(j.id)
-            db.add(
-                Assignment(
-                    poster_id=poster.id,
-                    judge_id=j.id,
-                    slot_type="external",
-                    assignment_type="auto",
-                    is_confirmed=False,
-                )
-            )
-            total_created += 1
-
-        for k in range(student_per_poster):
-            j = stu_sorted[(b_s + k) % n_s]
-            if j.id in assigned_ids:
-                db.rollback()
-                raise HTTPException(
-                    status_code=400,
-                    detail="Student judge pool too small for distinct assignments on this poster (need ≥2 student).",
-                )
-            assigned_ids.add(j.id)
-            db.add(
-                Assignment(
-                    poster_id=poster.id,
-                    judge_id=j.id,
-                    slot_type="student",
-                    assignment_type="auto",
-                    is_confirmed=False,
-                )
-            )
-            total_created += 1
-
-    db.commit()
-
-    num_posters = len(posters_sorted)
-    return {
-        "generated": total_created,
-        "chunk_external": chunk_e,
-        "chunk_student": chunk_s,
-        "message": (
-            f"Assigned 5 judges (3 external, 2 student) to each of {num_posters} posters "
-            f"(poster order by id; external block size={chunk_e}, student block size={chunk_s})."
-        ),
-    }
 
 
 @router.post("/assignments/confirm")

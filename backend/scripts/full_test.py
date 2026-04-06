@@ -112,17 +112,7 @@ def main():
         print("OK set evaluation_open=True")
     print()
 
-    # ---- 8. Generate assignments ----
-    print("========== 8. POST assignments/generate ==========")
-    code, gen = req("POST", "/api/organizer/assignments/generate", None, org_token)
-    if code != 200:
-        print("FAIL:", code, gen)
-        failed.append("assignments/generate")
-    else:
-        print("OK", gen)
-    print()
-
-    print("========== 9. GET assignments ==========")
+    print("========== 8. GET assignments ==========")
     code, assignments = req("GET", "/api/organizer/assignments", None, org_token)
     if code != 200:
         print("FAIL:", code, assignments)
@@ -131,7 +121,7 @@ def main():
         print("OK, count:", len(assignments))
     print()
 
-    print("========== 10. POST assignments/confirm ==========")
+    print("========== 9. POST assignments/confirm ==========")
     code, conf = req("POST", "/api/organizer/assignments/confirm", None, org_token)
     if code != 200:
         print("FAIL:", code, conf)

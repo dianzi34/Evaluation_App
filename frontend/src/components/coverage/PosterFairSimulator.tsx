@@ -8,14 +8,6 @@ const MIN_EJ = 2;
 const EVENT_DURATION = 180;
 const DEFAULT_CFG = { totalPosters: 70, confirmedEJ: 21, confirmedSJ: 20, ejPoolSize: 30, sjPoolSize: 25, latePct: 20 };
 
-const ISSUE_TYPES = [
-  { id: "offline3",    label: "3 judges offline",           desc: "Removes 3 random active judges." },
-  { id: "offline1",    label: "1 judge offline",             desc: "Removes 1 random active judge." },
-  { id: "slow_wave",   label: "Scoring speed drops",         desc: "All judges slow for 20 minutes." },
-  { id: "late_surge",  label: "5 late arrivals",             desc: "5 judges re-queued as late." },
-  { id: "poster_skip", label: "10 posters lose assignments", desc: "10 posters enter Gap Pool." },
-];
-
 function randSpeed() {
   const r = Math.random();
   return r < 0.25 ? { label: "Fast", color: "#16a34a" }
@@ -81,13 +73,6 @@ function posterColor(p, deg) {
   if (t <= 2) return "#dc2626";
   if (t <= 4) return "#ea580c";
   return "#ca8a04";
-}
-
-function calcCoverage(ps, deg) {
-  const ejT = deg ? MIN_EJ : TARGET_EJ;
-  const total = ps.length * ejT;
-  const filled = ps.reduce((a, p) => a + Math.min(p.ejCount, ejT), 0);
-  return total ? ((filled / total) * 100).toFixed(1) : "0.0";
 }
 
 function getDynamicSpeed(judge, currentTime) {
@@ -566,9 +551,9 @@ export function PosterFairSimulator({ backendPosterCount }) {
   const [posters, setPosters]     = useState(() => initPosters(DEFAULT_CFG.totalPosters));
   const [events, setEvents]       = useState([]);
   const [hovered, setHovered]     = useState(null);
+  const [selectedPosterId, setSelectedPosterId] = useState(null);
   const [offlineIds, setOfflineIds]   = useState([]);
   const [slowOverride, setSlowOverride] = useState(false);
-  const [showIssues, setShowIssues]     = useState(false);
   const [degraded, setDegraded]   = useState(false);
   const [gapPoolSize, setGapPoolSize]   = useState(0);
   const [newMaxLoad, setNewMaxLoad]     = useState(null);
@@ -602,6 +587,11 @@ export function PosterFairSimulator({ backendPosterCount }) {
     setCfgDirty(JSON.stringify(nextDraft) !== JSON.stringify(nextCfg));
     doReset(nextCfg);
   }, [backendPosterTotal, useBackendPosterTotal]);
+
+  useEffect(() => {
+    if (selectedPosterId == null) return;
+    if (!posters.some(p => p.id === selectedPosterId)) setSelectedPosterId(null);
+  }, [posters, selectedPosterId]);
 
   const log = useCallback((msg, type) => {
     type = type || "info";
@@ -817,42 +807,6 @@ export function PosterFairSimulator({ backendPosterCount }) {
     setJudges([...s.judges]); setPosters([...s.posters]);
   };
 
-  const applyIssue = (id) => {
-    const s = ref.current; setShowIssues(false);
-    if (id === "offline3" || id === "offline1") {
-      const n = id === "offline3" ? 3 : 1;
-      const sample = s.judges.filter(j => j.checkedIn && !j.offline && !j.isBuffer && j.posters.length > 0).sort(() => Math.random() - 0.5).slice(0, n);
-      sample.forEach(j => {
-        j.offline = true; j.state = "Offline";
-        j.posters.filter(pid => !(j.completed || []).includes(pid)).forEach(pid => {
-          unassignSlot(j.id, pid); pushToGapPool(pid, j.type === "EJ" ? "external" : "student", j.id, "issue");
-        });
-      });
-      setOfflineIds(p => [...new Set([...p, ...sample.map(j => j.id)])]);
-      setGapPoolSize(s.gapPool.length);
-      log(`${sample.map(j => j.id).join(", ")} offline → Gap Pool`, "warn");
-    } else if (id === "slow_wave") {
-      setSlowOverride(true);
-      log("Speed crisis — all judges slowed for 20 min", "warn");
-      setTimeout(() => { setSlowOverride(false); log("Speed crisis resolved", "stage"); }, 20000 / speed);
-    } else if (id === "late_surge") {
-      const ol = s.judges.filter(j => j.checkedIn && !j.offline && !j.isBuffer && !j.posters.length).slice(0, 5);
-      ol.forEach(j => { j.checkedIn = false; j.checkinTime = null; j.arrivalTime = s.time + Math.floor(Math.random() * 20) + 5; j.stage1Done = false; });
-      log(`Re-queued as late: ${ol.map(j => j.id).join(", ")}`, "warn");
-    } else if (id === "poster_skip") {
-      const under = s.posters.filter(p => p.ejCount + p.sjCount > 0).sort(() => Math.random() - 0.5).slice(0, 10);
-      under.forEach(p => {
-        [...p.assignedJudges].forEach(jid => unassignSlot(jid, p.id));
-        pushToGapPool(p.id, "external", null, "issue");
-        pushToGapPool(p.id, "external", null, "issue");
-        pushToGapPool(p.id, "student",  null, "issue");
-      });
-      setGapPoolSize(s.gapPool.length);
-      log("10 posters cleared → Gap Pool", "warn");
-    }
-    setJudges([...s.judges]); setPosters([...s.posters]);
-  };
-
   const restoreJudges = () => {
     ref.current.judges.filter(j => offlineIds.includes(j.id)).forEach(j => { j.offline = false; j.state = j.posters.length ? "Assigned" : "Waiting"; });
     log(`Restored: ${offlineIds.join(", ")}`, "stage");
@@ -866,7 +820,7 @@ export function PosterFairSimulator({ backendPosterCount }) {
     setTime(0); setJudges(j); setPosters(p); setStage(1);
     setRunning(false); setEvents([]); setOfflineIds([]); setSlowOverride(false);
     setDegraded(false); setGapPoolSize(0); setNewMaxLoad(null);
-    setDegradeInfo(null); setShowIssues(false); setStageFlash(false); setStageSuggest(false);
+    setDegradeInfo(null); setStageFlash(false); setStageSuggest(false);
   };
 
   const applyConfig = () => { setCfg({ ...draftCfg }); setCfgDirty(false); doReset(draftCfg); };
@@ -879,11 +833,12 @@ export function PosterFairSimulator({ backendPosterCount }) {
   const ciEJ        = judges.filter(j => j.type === "EJ" && !j.isBuffer && j.checkedIn && !j.offline).length;
   const slowCount   = judges.filter(j => j.state === "Slow ⚠").length;
   const offCount    = judges.filter(j => j.offline).length;
-  const coverage    = calcCoverage(posters, degraded);
   const arrivalRate = Math.round((ciEJ / Math.max(cfg.confirmedEJ || 1, 1)) * 100);
   const standbyBufs = judges.filter(j => j.isBuffer && j.checkedIn);
   const hasStatus   = offCount > 0 || slowCount > 0 || slowOverride || stageFlash || degradeInfo || stageSuggest || (stage === 2 && standbyBufs.length > 0);
   const totalTargetPerPoster = ejTarget + TARGET_SJ;
+  const detailPoster =
+    selectedPosterId != null ? posters.find(p => p.id === selectedPosterId) ?? null : null;
   const getPosterSubmittedCount = (posterId) =>
     judges.reduce((acc, j) => acc + ((j.completed || []).includes(posterId) ? 1 : 0), 0);
   const getPosterPendingJudgeIds = (poster) => {
@@ -905,8 +860,8 @@ export function PosterFairSimulator({ backendPosterCount }) {
           <div style={{ display: "flex", alignItems: "center", gap: 10, paddingRight: 20, borderRight: "0.5px solid var(--color-border-tertiary)", marginRight: 16, flexShrink: 0 }}>
             <div style={{ width: 3, height: 28, background: NU, borderRadius: 2 }} />
             <div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--color-text-primary)", letterSpacing: "-0.01em" }}>Poster Fair</div>
-              <div style={{ fontSize: 9, color: "var(--color-text-tertiary)", textTransform: "uppercase", letterSpacing: "0.05em" }}>Assignment Simulator</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: "var(--color-text-primary)", letterSpacing: "-0.01em" }}>Assignment preview</div>
+              <div style={{ fontSize: 9, color: "var(--color-text-tertiary)", textTransform: "uppercase", letterSpacing: "0.05em" }}>Local practice</div>
             </div>
           </div>
           <Btn variant={running ? "danger" : "primary"} onClick={() => setRunning(r => !r)} style={{ minWidth: 80, marginRight: 8 }}>
@@ -922,29 +877,10 @@ export function PosterFairSimulator({ backendPosterCount }) {
             style={{ fontSize: 11, marginRight: 8, color: stageSuggest ? "#15803d" : "var(--color-text-secondary)", border: stageSuggest ? "0.5px solid #16a34a" : "0.5px solid var(--color-border-secondary)" }}>
             {stage === 1 ? "Trigger Stage 2 →" : "Stage 2 active"}
           </Btn>
-          <div style={{ position: "relative", marginRight: 8 }}>
-            <Btn variant="warning" onClick={() => setShowIssues(v => !v)} style={{ fontSize: 11 }}>⚠ Simulate issue</Btn>
-            {showIssues && (
-              <div style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, background: "var(--color-background-primary)", border: "1px solid var(--color-border-secondary)", borderRadius: 10, padding: 8, zIndex: 30, minWidth: 260, boxShadow: "0 6px 24px rgba(0,0,0,0.12)" }}>
-                {ISSUE_TYPES.map(it => (
-                  <button key={it.id} onClick={() => applyIssue(it.id)} style={{ width: "100%", padding: "9px 12px", borderRadius: 7, border: "none", background: "transparent", cursor: "pointer", textAlign: "left", display: "flex", flexDirection: "column", gap: 2 }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: "var(--color-text-primary)" }}>{it.label}</span>
-                    <span style={{ fontSize: 11, color: "var(--color-text-secondary)" }}>{it.desc}</span>
-                  </button>
-                ))}
-                <div style={{ borderTop: "0.5px solid var(--color-border-tertiary)", marginTop: 4, paddingTop: 4 }}>
-                  <button onClick={() => setShowIssues(false)} style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "none", background: "transparent", color: "var(--color-text-tertiary)", cursor: "pointer", fontSize: 11 }}>Cancel</button>
-                </div>
-              </div>
-            )}
-          </div>
           <Btn variant="ghost" onClick={() => doReset()} style={{ fontSize: 12, fontWeight: 700, color: NU, border: `1px solid ${NU}` }}>↺ Reset</Btn>
           <div style={{ flex: 1 }} />
           <div style={{ display: "flex", gap: 20, alignItems: "center", paddingLeft: 16, borderLeft: "0.5px solid var(--color-border-tertiary)" }}>
-            <StatPill label="Stage"    value={stage} accent={stage === 2 ? "#16a34a" : NU} />
-            <StatPill label="Coverage" value={`${coverage}%`} accent={parseFloat(coverage) < 80 ? NU : parseFloat(coverage) < 95 ? "#b45309" : "#16a34a"} />
-            <StatPill label="Complete" value={`${done}/${cfg.totalPosters}`} accent="#16a34a" />
-            <StatPill label={stage === 2 ? "Gap Pool" : "At Risk"} value={stage === 2 ? gapPoolSize : slowCount} accent={slowCount > 0 && stage < 2 ? "#b45309" : gapPoolSize > 0 && stage === 2 ? "#2563eb" : undefined} />
+            <StatPill label="Stage" value={stage} accent={stage === 2 ? "#16a34a" : NU} />
           </div>
         </div>
       </div>
@@ -1053,6 +989,15 @@ export function PosterFairSimulator({ backendPosterCount }) {
                   return (
                     <div
                       key={`a-${p.id}`}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setSelectedPosterId(p.id)}
+                      onKeyDown={e => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedPosterId(p.id);
+                        }
+                      }}
                       onMouseEnter={() => setHovered(p)}
                       onMouseLeave={() => setHovered(null)}
                       style={{
@@ -1065,7 +1010,11 @@ export function PosterFairSimulator({ backendPosterCount }) {
                         color: "rgba(255,255,255,0.96)",
                         fontSize: 12,
                         fontWeight: 800,
-                        outline: hovered && hovered.id === p.id ? "2px solid var(--color-text-primary)" : "none",
+                        cursor: "pointer",
+                        outline:
+                          selectedPosterId === p.id || (hovered && hovered.id === p.id)
+                            ? "2px solid var(--color-text-primary)"
+                            : "none",
                       }}
                     >
                       {p.id}
@@ -1083,6 +1032,15 @@ export function PosterFairSimulator({ backendPosterCount }) {
                   return (
                     <div
                       key={`s-${p.id}`}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setSelectedPosterId(p.id)}
+                      onKeyDown={e => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedPosterId(p.id);
+                        }
+                      }}
                       onMouseEnter={() => setHovered(p)}
                       onMouseLeave={() => setHovered(null)}
                       style={{
@@ -1095,7 +1053,11 @@ export function PosterFairSimulator({ backendPosterCount }) {
                         color: "rgba(255,255,255,0.96)",
                         fontSize: 12,
                         fontWeight: 800,
-                        outline: hovered && hovered.id === p.id ? "2px solid var(--color-text-primary)" : "none",
+                        cursor: "pointer",
+                        outline:
+                          selectedPosterId === p.id || (hovered && hovered.id === p.id)
+                            ? "2px solid var(--color-text-primary)"
+                            : "none",
                       }}
                     >
                       {p.id}
@@ -1106,45 +1068,45 @@ export function PosterFairSimulator({ backendPosterCount }) {
             </div>
           </div>
           <div style={{ padding: "10px 14px", background: "var(--color-background-secondary)", borderRadius: 8, fontSize: 12, minHeight: 38, marginBottom: 20 }}>
-            {hovered ? (
+            {detailPoster ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-                  <span style={{ fontWeight: 700 }}>Poster {hovered.id}</span>
+                  <span style={{ fontWeight: 700 }}>Poster {detailPoster.id}</span>
                 </div>
                 <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
                   <span>
                     Assignment: EJ{" "}
-                    <b style={{ color: hovered.ejCount >= ejTarget ? "#16a34a" : NU }}>
-                      {hovered.ejCount}/{ejTarget}
+                    <b style={{ color: detailPoster.ejCount >= ejTarget ? "#16a34a" : NU }}>
+                      {detailPoster.ejCount}/{ejTarget}
                     </b>{" "}
                     · SJ{" "}
-                    <b style={{ color: hovered.sjCount >= TARGET_SJ ? "#16a34a" : NU }}>
-                      {hovered.sjCount}/{TARGET_SJ}
+                    <b style={{ color: detailPoster.sjCount >= TARGET_SJ ? "#16a34a" : NU }}>
+                      {detailPoster.sjCount}/{TARGET_SJ}
                     </b>{" "}
                     · Total{" "}
-                    <b style={{ color: hovered.assignedJudges.length >= totalTargetPerPoster ? "#16a34a" : NU }}>
-                      {hovered.assignedJudges.length}/{totalTargetPerPoster}
+                    <b style={{ color: detailPoster.assignedJudges.length >= totalTargetPerPoster ? "#16a34a" : NU }}>
+                      {detailPoster.assignedJudges.length}/{totalTargetPerPoster}
                     </b>
                   </span>
                 </div>
                 <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
                   <span>
                     Scoring: submitted{" "}
-                    <b style={{ color: getPosterSubmittedCount(hovered.id) >= totalTargetPerPoster ? "#16a34a" : NU }}>
-                      {getPosterSubmittedCount(hovered.id)}/{totalTargetPerPoster}
+                    <b style={{ color: getPosterSubmittedCount(detailPoster.id) >= totalTargetPerPoster ? "#16a34a" : NU }}>
+                      {getPosterSubmittedCount(detailPoster.id)}/{totalTargetPerPoster}
                     </b>
                   </span>
                   <span style={{ fontSize: 11, color: "var(--color-text-tertiary)" }}>
-                    assigned judges: {hovered.assignedJudges.length ? hovered.assignedJudges.join(", ") : "none"}
+                    assigned judges: {detailPoster.assignedJudges.length ? detailPoster.assignedJudges.join(", ") : "none"}
                   </span>
                 </div>
                 <div style={{ fontSize: 11, color: "var(--color-text-secondary)" }}>
                   Pending scoring judges (assigned but not submitted yet):{" "}
-                  {getPosterPendingJudgeIds(hovered).length ? getPosterPendingJudgeIds(hovered).join(", ") : "none"}
+                  {getPosterPendingJudgeIds(detailPoster).length ? getPosterPendingJudgeIds(detailPoster).join(", ") : "none"}
                 </div>
               </div>
             ) : (
-              <span style={{ color: "var(--color-text-tertiary)" }}>Hover a poster to inspect</span>
+              <span style={{ color: "var(--color-text-tertiary)" }}>Click a poster to inspect</span>
             )}
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 16 }}>

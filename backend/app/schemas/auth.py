@@ -1,8 +1,10 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, Field
 
 
 class LoginRequest(BaseModel):
-    email: EmailStr
+    # Plain str (not EmailStr): pool / demo accounts use @showcase.local and @livesim.local,
+    # which email-validator rejects as reserved TLDs.
+    email: str = Field(..., min_length=1, max_length=320)
     password: str
 
 

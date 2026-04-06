@@ -8,7 +8,7 @@ from app.api.dependencies import get_current_organizer
 from app.core.database import get_db
 from app.core.security import get_password_hash
 from app.api.organizer.common import get_or_create_event_setting
-from app.api.organizer.schemas import JudgesUploadResponse
+from app.api.organizer.schemas import JudgeLeaveBody, JudgesUploadResponse
 from app.models.assignment import Assignment
 from app.models.evaluation import Evaluation
 from app.models.user import User, UserRole, JudgeType
@@ -60,6 +60,7 @@ def get_judges(
                     "account_status": j.account_status,
                     "checkin_phone": j.checkin_phone,
                     "checkin_at": checkin_at,
+                    "judge_presence_status": getattr(j, "judge_presence_status", None),
                 })
             except Exception as e:
                 logger.warning("Skip judge id=%s: %s", getattr(j, "id", "?"), e)
@@ -292,10 +293,14 @@ def delete_judge(
 @router.post("/judges/{judge_id}/leave")
 def judge_leave_event(
     judge_id: int,
+    body: JudgeLeaveBody | None = None,
     current_user: User = Depends(get_current_organizer),
     db: Session = Depends(get_db),
 ):
-    """Mark judge as left; unsubmitted assignments become gap-pool rows; refill."""
+    """Mark judge as left; unsubmitted assignments become gap-pool rows; refill.
+
+    Optional ``deactivate_account`` (debug): also disable login and check-in flags.
+    """
     judge = (
         db.query(User)
         .filter(User.id == judge_id, User.role == UserRole.JUDGE)
@@ -303,12 +308,19 @@ def judge_leave_event(
     )
     if not judge:
         raise HTTPException(status_code=404, detail="Judge not found")
+    opts = body or JudgeLeaveBody()
     es = get_or_create_event_setting(db)
     gaps_added, removed = prd_alloc.release_judge_assignments_to_gap_pool(db, judge)
     filled = prd_alloc.fill_free_gaps_loop(db, es)
+    account_deactivated = False
+    if opts.deactivate_account:
+        judge.is_active = False
+        judge.is_available_for_event = False
+        account_deactivated = True
     db.commit()
     return {
         "gaps_added": gaps_added,
         "assignments_removed": removed,
         "assignments_filled_from_gaps": filled,
+        "account_deactivated": account_deactivated,
     }

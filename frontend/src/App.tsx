@@ -1,3 +1,4 @@
+import { IonContent, IonPage, IonSpinner, IonText } from '@ionic/react';
 import { IonReactRouter } from '@ionic/react-router';
 import { IonRouterOutlet } from '@ionic/react';
 import { Redirect, Route } from 'react-router-dom';
@@ -7,9 +8,17 @@ import { useAuthStore } from './store/authStore';
 function App() {
   const { isAuthenticated, userRole, _hasHydrated } = useAuthStore();
 
-  // Wait for hydration before making routing decisions
   if (!_hasHydrated) {
-    return null; // or a loading spinner
+    return (
+      <IonPage>
+        <IonContent className="ion-padding ion-text-center" style={{ paddingTop: '35vh' }}>
+          <IonSpinner name="crescent" />
+          <IonText color="medium">
+            <p style={{ marginTop: 12 }}>Loading…</p>
+          </IonText>
+        </IonContent>
+      </IonPage>
+    );
   }
 
   return (

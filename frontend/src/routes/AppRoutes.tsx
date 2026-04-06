@@ -8,9 +8,8 @@ import { JudgeReview } from '../pages/judge/JudgeReview';
 import { OrganizerDashboard } from '../pages/organizer/OrganizerDashboard';
 import { OrganizerPosters } from '../pages/organizer/OrganizerPosters';
 import { OrganizerJudges } from '../pages/organizer/OrganizerJudges';
-import { OrganizerAssignments } from '../pages/organizer/OrganizerAssignments';
-import { OrganizerProgress } from '../pages/organizer/OrganizerProgress';
 import { OrganizerCoverage } from '../pages/organizer/OrganizerCoverage';
+import { OrganizerMonitor } from '../pages/organizer/OrganizerMonitor';
 import { OrganizerLeaderboard } from '../pages/organizer/OrganizerLeaderboard';
 import { ProtectedRoute } from '../components/auth/ProtectedRoute';
 
@@ -63,20 +62,14 @@ export const AppRoutes = () => {
       />
       <ProtectedRoute
         exact
-        path="/organizer/assignments"
-        component={OrganizerAssignments}
-        allowedRoles={['organizer']}
-      />
-      <ProtectedRoute
-        exact
-        path="/organizer/progress"
-        component={OrganizerProgress}
-        allowedRoles={['organizer']}
-      />
-      <ProtectedRoute
-        exact
         path="/organizer/coverage"
         component={OrganizerCoverage}
+        allowedRoles={['organizer']}
+      />
+      <ProtectedRoute
+        exact
+        path="/organizer/monitor"
+        component={OrganizerMonitor}
         allowedRoles={['organizer']}
       />
       <ProtectedRoute
