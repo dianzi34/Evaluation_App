@@ -97,8 +97,8 @@ export const OrganizerLeaderboard: React.FC = () => {
                 The official leaderboard is published after the scoring window is closed—when judging is finished
                 and you are ready for final review.
               </p>
-              <IonButton expand="block" onClick={() => history.push('/organizer/assignments')}>
-                Go to Assignments (close scoring window)
+              <IonButton expand="block" onClick={() => history.push('/organizer/monitor')}>
+                Go to Monitor (close scoring window)
               </IonButton>
             </IonCardContent>
           </IonCard>
