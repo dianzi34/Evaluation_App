@@ -947,23 +947,24 @@ export const OrganizerMonitor: FC = () => {
             <button
               type="button"
               className="hci-monitor-trigger-s2"
-              disabled={triggerPhase2Mutation.isPending || assignmentPhase?.assignment_phase === 2}
+              disabled={triggerPhase2Mutation.isPending}
               title={
-                assignmentPhase?.suggest_trigger_phase2
+                assignmentPhase?.assignment_phase === 2
+                  ? 'Stage 2 already triggered — click to re-run gap fill'
+                  : assignmentPhase?.suggest_trigger_phase2
                   ? `Suggested: ${assignmentPhase.suggest_reason}`
                   : assignmentPhase?.suggest_reason ?? ''
               }
               onClick={() => {
-                if (
-                  window.confirm(
-                    'Trigger Stage 2? Builds gap pool from poster slot deficits and runs incremental fill.'
-                  )
-                ) {
+                const msg = assignmentPhase?.assignment_phase === 2
+                  ? 'Re-run gap fill? Assigns remaining unassigned slots to available judges.'
+                  : 'Trigger Stage 2? Builds gap pool from poster slot deficits and runs incremental fill.';
+                if (window.confirm(msg)) {
                   triggerPhase2Mutation.mutate();
                 }
               }}
             >
-              Trigger Stage 2
+              {assignmentPhase?.assignment_phase === 2 ? 'Re-fill Gaps' : 'Trigger Stage 2'}
               <IonIcon icon={arrowForward} style={{ fontSize: 14, marginLeft: 2 }} />
             </button>
             <button

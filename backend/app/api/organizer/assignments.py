@@ -73,6 +73,8 @@ def assign_from_gap_pool(
     judge = db.query(User).filter(User.id == body.judge_id, User.role == UserRole.JUDGE).first()
     if not judge:
         raise HTTPException(status_code=404, detail="Judge not found")
+    if judge.judge_presence_status == "left":
+        raise HTTPException(status_code=400, detail="Cannot assign to a judge who has left the event")
 
     judge_type_val = judge.judge_type.value if judge.judge_type else None
     if judge_type_val != gap.slot_type:

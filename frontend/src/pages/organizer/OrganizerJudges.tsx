@@ -605,7 +605,7 @@ export const OrganizerJudges: React.FC = () => {
                 {(['external', 'student'] as const).map((track) => {
                   const items = gapPool.filter((g) => g.slot_type === track);
                   if (items.length === 0) return null;
-                  const eligibleJudges = judges.filter((j) => j.judge_type === track);
+                  const eligibleJudges = judges.filter((j) => j.judge_type === track && j.judge_presence_status !== 'left');
                   return (
                     <div key={track} style={{ marginBottom: 12 }}>
                       <p style={{ fontSize: 12, fontWeight: 700, margin: '0 0 6px', textTransform: 'uppercase', color: '#78350f' }}>
