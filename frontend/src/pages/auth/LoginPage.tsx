@@ -15,20 +15,6 @@ import { useAuthStore } from '../../store/authStore';
 import { authApi } from '../../api/auth';
 import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 
-function formatLoginErrorDetail(detail: unknown): string {
-  if (detail == null) return 'Login failed';
-  if (typeof detail === 'string') return detail;
-  if (Array.isArray(detail)) {
-    return detail
-      .map((item) =>
-        typeof item === 'object' && item !== null && 'msg' in item
-          ? String((item as { msg: string }).msg)
-          : JSON.stringify(item)
-      )
-      .join(' ');
-  }
-  return typeof detail === 'object' ? JSON.stringify(detail) : String(detail);
-}
 
 export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -45,40 +31,21 @@ export const LoginPage: React.FC = () => {
     setError('');
 
     const trimmedEmail = email.trim();
-    console.log('[Auth] Login attempt →', trimmedEmail);
 
     try {
       const response = await authApi.login({ email: trimmedEmail, password });
-      console.log('[Auth] API response →', { user_id: response.user_id, role: response.role, token_preview: response.access_token.slice(0, 20) + '...' });
-
       login(response.access_token, response.user_id, response.role);
-      console.log('[Auth] Store updated → isAuthenticated=true, role=', response.role);
-
-      const stored = localStorage.getItem('eval-app-auth');
-      console.log('[Auth] localStorage eval-app-auth →', stored ? JSON.parse(stored) : 'NOT FOUND');
-
       const target = response.role === 'judge' ? '/judge/dashboard' : '/organizer/dashboard';
-      console.log('[Auth] Redirecting to →', target);
       history.push(target);
     } catch (err: any) {
       if (!err.response) {
-        console.error('[Auth] Network error (no response) →', err.message);
         setError('Connection failed, please try again');
-      } else if (err.response.status === 403) {
-        console.error('[Auth] Forbidden → status', err.response.status, err.response.data);
-        setError(
-          formatLoginErrorDetail(err.response?.data?.detail) ||
-            'This account is disabled. Ask the organizer to re-enable it in Judges.'
-        );
-      } else if (err.response.status === 401) {
-        console.error('[Auth] Invalid credentials → status', err.response.status, err.response.data);
+      } else if (err.response.status === 401 || err.response.status === 403) {
         setError('Email or password incorrect');
       } else if (err.response.status >= 500) {
-        console.error('[Auth] Server error → status', err.response.status, err.response.data);
         setError('Server error, please contact admin');
       } else {
-        console.error('[Auth] Unexpected error → status', err.response.status, err.response.data);
-        setError(formatLoginErrorDetail(err.response?.data?.detail));
+        setError(err.response?.data?.detail || 'Login failed');
       }
     } finally {
       setLoading(false);

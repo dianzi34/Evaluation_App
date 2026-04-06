@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  IonButton,
   IonContent,
   IonPage,
   IonSpinner,
@@ -57,6 +58,11 @@ export const QrLoginPage: React.FC = () => {
             <IonText color="danger">
               <h3>{error}</h3>
             </IonText>
+            <div style={{ marginTop: 24 }}>
+              <IonButton fill="outline" routerLink="/checkin">
+                Back to Check-in
+              </IonButton>
+            </div>
           </div>
         </IonContent>
       </IonPage>

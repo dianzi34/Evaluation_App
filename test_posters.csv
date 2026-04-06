@@ -1,0 +1,31 @@
+id,title,category,student_name
+1,AI-Powered Medical Diagnosis System,AI,Zhang Wei
+2,Smart Campus Navigation App,Mobile App,Li Ming
+3,Real-time Cybersecurity Threat Detection,Cybersecurity,Wang Fang
+4,Interactive Data Visualization Dashboard,Data Science,Chen Jing
+5,Sustainable Web Platform for Food Waste,Web Development,Liu Yang
+6,Augmented Reality Learning Tool,UX/UI Design,Zhao Lei
+7,Natural Language Processing Chatbot,AI,Sun Qi
+8,Blockchain-based Voting System,Research/Capstone,Zhou Xin
+9,Cross-platform Game with Unity,Game Development,Wu Hao
+10,Accessibility-first Mobile Banking App,Mobile App,Zheng Mei
+11,Federated Learning for Privacy Protection,AI,Huang Tao
+12,IoT Smart Home Energy Optimizer,Other,Xu Ling
+13,Emotion Recognition via Facial Analysis,AI,Gao Peng
+14,Peer-to-peer File Sharing Network,Cybersecurity,Song Yu
+15,Adaptive E-learning Recommendation Engine,Data Science,Pan Jie
+16,3D Web Portfolio with Three.js,Web Development,Jiang Kai
+17,Voice-controlled Smart Assistant,Mobile App,Lin Xia
+18,Graph-based Social Network Analyzer,Data Science,He Rui
+19,Secure Multi-party Computation Demo,Cybersecurity,Ma Dong
+20,Progressive Web App for Event Management,Web Development,Luo Fen
+21,Generative Art with Stable Diffusion,AI,Cai Zhe
+22,Real-time Multiplayer Chess Game,Game Development,Deng Hao
+23,Sign Language Recognition System,UX/UI Design,Xie Lan
+24,Cloud-native Microservices Architecture,Other,Fu Wei
+25,Sentiment Analysis on Social Media,Data Science,Tang Min
+26,AR Navigation for Visually Impaired,UX/UI Design,Wen Jian
+27,Quantum Computing Simulation Tool,Research/Capstone,Shi Lei
+28,Cross-border Payment with Blockchain,Research/Capstone,Ye Qian
+29,Low-code Platform for SMEs,Web Development,Gu Fang
+30,Predictive Maintenance with ML,Data Science,Bai Chen

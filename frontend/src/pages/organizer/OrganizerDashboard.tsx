@@ -79,17 +79,6 @@ export const OrganizerDashboard: React.FC = () => {
               </IonButton>
             </IonCardContent>
           </IonCard>
-
-          <IonCard>
-            <IonCardHeader>
-              <IonCardTitle>Leaderboard</IonCardTitle>
-            </IonCardHeader>
-            <IonCardContent>
-              <IonButton expand="block" onClick={() => history.push('/organizer/leaderboard')}>
-                View Leaderboard
-              </IonButton>
-            </IonCardContent>
-          </IonCard>
         </div>
       </IonContent>
     </IonPage>

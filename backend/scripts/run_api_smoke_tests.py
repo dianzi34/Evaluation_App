@@ -205,9 +205,19 @@ def main():
         run("DELETE /api/organizer/assignments/{id}", (204,), lambda: req_json("DELETE", f"/api/organizer/assignments/{aid}", token=token))
     print()
 
-    # 5. Progress & Leaderboard
+    # 5. Progress & Leaderboard (official leaderboard after scoring window closed)
     print("--- 5. Progress & Leaderboard ---")
     run("GET /api/organizer/progress", (200,), lambda: req_json("GET", "/api/organizer/progress", token=token))
+    run(
+        "PATCH /api/organizer/settings/evaluation-window (close for leaderboard)",
+        (200,),
+        lambda: req_json(
+            "PATCH",
+            "/api/organizer/settings/evaluation-window",
+            {"evaluation_open": False},
+            token=token,
+        ),
+    )
     run(
         "GET /api/organizer/leaderboard?track=research",
         (200,),
@@ -252,11 +262,23 @@ def main():
     else:
         print(f"  SKIP  export/evaluations -> {code} (run migrations if 404/500)")
 
+    _, _ = req_json(
+        "PATCH",
+        "/api/organizer/settings/evaluation-window",
+        {"evaluation_open": False},
+        token=token,
+    )
     code, raw_lb = req_get_bytes("/api/organizer/export/leaderboard?track=research", token=token)
     if code == 200 and b"leaderboard_track" in raw_lb:
         print(f"  PASS  GET /api/organizer/export/leaderboard?track=research -> 200 (csv bytes={len(raw_lb)})")
     else:
         print(f"  SKIP  export/leaderboard -> {code}")
+    _, _ = req_json(
+        "PATCH",
+        "/api/organizer/settings/evaluation-window",
+        {"evaluation_open": True},
+        token=token,
+    )
 
     code, judges_l = req_json("GET", "/api/organizer/judges", token=token)
     jids = [j["id"] for j in (judges_l if isinstance(judges_l, list) else []) if j.get("role") == "judge"][:2]

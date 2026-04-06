@@ -20,8 +20,9 @@ import {
   useIonToast,
 } from '@ionic/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { add, create, search, trash, cloudUpload, refreshOutline, bugOutline } from 'ionicons/icons';
+import { add, create, search, trash, cloudUpload, refreshOutline, bugOutline, qrCode, exitOutline } from 'ionicons/icons';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import { useHistory, useLocation } from 'react-router-dom';
 import { organizerApi, Judge, type OrganizerAssignmentRow, type GapPoolItem } from '../../api/organizer';
 import { useJudgeDropoutMutation } from '../../hooks/useJudgeDropoutMutation';
@@ -202,11 +203,44 @@ export const OrganizerJudges: React.FC = () => {
   const [panelExpanded, setPanelExpanded] = useState<
     Record<number, { personal?: boolean; assignments?: boolean }>
   >({});
+  const [showActivateModal, setShowActivateModal] = useState(false);
+  const [activateResult, setActivateResult] = useState<{ qr_url: string; judge_name: string } | null>(null);
   const [present] = useIonToast();
   const [dragOverJudgeId, setDragOverJudgeId] = useState<number | null>(null);
   const [gapSelections, setGapSelections] = useState<Record<number, number>>({});
   const queryClient = useQueryClient();
   const judgeLeaveMutation = useJudgeDropoutMutation();
+
+  const regenerateQrMutation = useMutation({
+    mutationFn: (judgeId: number) => organizerApi.regenerateQr(judgeId),
+    onSuccess: async (data) => {
+      queryClient.invalidateQueries({ queryKey: ['judges'] });
+      await queryClient.refetchQueries({ queryKey: ['judges'] });
+      setActivateResult({ qr_url: data.qr_url, judge_name: data.judge_name });
+      setShowActivateModal(true);
+    },
+    onError: (error: any) => {
+      present({ message: error.response?.data?.detail || 'Failed to regenerate QR', duration: 3000, color: 'danger' });
+    },
+  });
+
+  const leaveMutation = useMutation({
+    mutationFn: (judgeId: number) => organizerApi.judgeLeave(judgeId),
+    onSuccess: async (data) => {
+      queryClient.invalidateQueries({ queryKey: ['judges'] });
+      queryClient.invalidateQueries({ queryKey: ['organizer', 'assignments'] });
+      queryClient.invalidateQueries({ queryKey: ['organizer', 'gap-pool'] });
+      await queryClient.refetchQueries({ queryKey: ['judges'] });
+      present({
+        message: `Judge removed. ${data.gaps_added} gap(s) released, ${data.assignments_filled_from_gaps} refilled.`,
+        duration: 4000,
+        color: 'warning',
+      });
+    },
+    onError: (error: any) => {
+      present({ message: error.response?.data?.detail || 'Failed to mark judge as left', duration: 3000, color: 'danger' });
+    },
+  });
 
   const assignFromGapMutation = useMutation({
     mutationFn: ({ gapId, judgeId }: { gapId: number; judgeId: number }) =>
@@ -363,6 +397,35 @@ export const OrganizerJudges: React.FC = () => {
     },
   });
 
+  const regenerateQrMutation = useMutation({
+    mutationFn: (judgeId: number) => organizerApi.regenerateQr(judgeId),
+    onSuccess: async (data) => {
+      queryClient.invalidateQueries({ queryKey: ['judges'] });
+      await queryClient.refetchQueries({ queryKey: ['judges'] });
+      setActivateResult({ qr_url: data.qr_url, judge_name: data.judge_name });
+      setShowActivateModal(true);
+    },
+    onError: (error: any) => {
+      present({ message: error.response?.data?.detail || 'Failed to regenerate QR', duration: 3000, color: 'danger' });
+    },
+  });
+
+  const leaveMutation = useMutation({
+    mutationFn: (judgeId: number) => organizerApi.judgeLeave(judgeId),
+    onSuccess: async (data) => {
+      queryClient.invalidateQueries({ queryKey: ['judges'] });
+      await queryClient.refetchQueries({ queryKey: ['judges'] });
+      present({
+        message: `Judge removed. ${data.gaps_added} gap(s) released, ${data.assignments_filled_from_gaps} refilled.`,
+        duration: 4000,
+        color: 'warning',
+      });
+    },
+    onError: (error: any) => {
+      present({ message: error.response?.data?.detail || 'Failed to mark judge as left', duration: 3000, color: 'danger' });
+    },
+  });
+
   const handleAdd = () => {
     setFormData({ email: '', name: '', password: '', judge_type: 'external' });
     setShowAddModal(true);
@@ -401,6 +464,18 @@ export const OrganizerJudges: React.FC = () => {
         afterSuccess?.();
       },
     });
+  };
+
+  const handleRegenerateQr = (judge: Judge) => {
+    if (window.confirm(`Regenerate QR for "${judge.name}"?\n\nUse this if the judge lost their QR code or someone needs to take over this account.\n\nThe old QR will be immediately invalidated.`)) {
+      regenerateQrMutation.mutate(judge.id);
+    }
+  };
+
+  const handleLeave = (judge: Judge) => {
+    if (window.confirm(`Mark "${judge.name}" as left?\n\nTheir unsubmitted poster assignments will be released back to the gap pool for other judges to cover.`)) {
+      leaveMutation.mutate(judge.id);
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -744,6 +819,7 @@ export const OrganizerJudges: React.FC = () => {
                       </span>
                     </p>
                     <p><strong>Check-in Phone: </strong>{judge.checkin_phone || '-'}</p>
+                    <p><strong>Personal Email: </strong>{judge.checkin_personal_email || '-'}</p>
 
                     {/* Assignments panel */}
                     <div style={{ marginTop: 12, border: '1px solid #e4e4e7', borderRadius: 8, overflow: 'hidden' }}>
@@ -794,18 +870,6 @@ export const OrganizerJudges: React.FC = () => {
                       )}
                     </div>
 
-                    <IonButton
-                      expand="block"
-                      color="warning"
-                      fill="solid"
-                      className="ion-margin-top"
-                      disabled={judgeLeaveMutation.isPending || !canMarkJudgeLeft(judge)}
-                      title={!canMarkJudgeLeft(judge) ? 'Already marked left' : undefined}
-                      onClick={() => handleMarkJudgeLeft(judge)}
-                    >
-                      <IonIcon icon={bugOutline} slot="start" />
-                      Mark left → gap pool
-                    </IonButton>
                     <div className="flex gap-2 mt-2" style={{ flexWrap: 'wrap' }}>
                       <IonButton size="small" fill="outline" onClick={() => handleEdit(judge)}>
                         <IonIcon icon={create} slot="start" />
@@ -815,6 +879,28 @@ export const OrganizerJudges: React.FC = () => {
                         <IonIcon icon={trash} slot="start" />
                         Delete
                       </IonButton>
+                      {judge.account_status === 'assigned' && (
+                        <IonButton
+                          size="small"
+                          color="secondary"
+                          onClick={() => handleRegenerateQr(judge)}
+                          disabled={regenerateQrMutation.isPending}
+                        >
+                          <IonIcon icon={qrCode} slot="start" />
+                          Regenerate QR
+                        </IonButton>
+                      )}
+                      {judge.account_status === 'assigned' && (
+                        <IonButton
+                          size="small"
+                          color="medium"
+                          onClick={() => handleLeave(judge)}
+                          disabled={leaveMutation.isPending}
+                        >
+                          <IonIcon icon={exitOutline} slot="start" />
+                          Judge Left
+                        </IonButton>
+                      )}
                     </div>
                   </IonCardContent>
                 </IonCard>
@@ -938,6 +1024,31 @@ export const OrganizerJudges: React.FC = () => {
                 {updateMutation.isPending ? 'Updating...' : 'Update Judge'}
               </IonButton>
             </form>
+          </IonContent>
+        </IonModal>
+
+        {/* Activate / Regenerate QR Modal */}
+        <IonModal isOpen={showActivateModal} onDidDismiss={() => { setShowActivateModal(false); setActivateResult(null); }}>
+          <IonHeader>
+            <EventBrandToolbar />
+            <IonToolbar>
+              <IonTitle>Judge QR Code</IonTitle>
+              <IonButton slot="end" fill="clear" onClick={() => { setShowActivateModal(false); setActivateResult(null); }}>Close</IonButton>
+            </IonToolbar>
+          </IonHeader>
+          <IonContent className="ion-padding">
+            {activateResult && (
+              <div style={{ textAlign: 'center', paddingTop: 32 }}>
+                <h2>Hello, {activateResult.judge_name}!</h2>
+                <p style={{ color: '#666' }}>Please scan the QR code below to log in</p>
+                <div style={{ display: 'inline-block', padding: 16, background: '#fff', borderRadius: 12, boxShadow: '0 2px 12px rgba(0,0,0,0.12)', marginTop: 16 }}>
+                  <QRCodeSVG value={`${window.location.origin}${activateResult.qr_url}`} size={240} />
+                </div>
+                <p style={{ marginTop: 16, fontSize: 12, color: '#999', wordBreak: 'break-all', padding: '0 16px' }}>
+                  {`${window.location.origin}${activateResult.qr_url}`}
+                </p>
+              </div>
+            )}
           </IonContent>
         </IonModal>
 

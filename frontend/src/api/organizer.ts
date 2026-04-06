@@ -13,9 +13,17 @@ export interface Judge {
   judge_role?: string | null;
   account_status?: string | null;
   checkin_phone?: string | null;
+  checkin_personal_email?: string | null;
   /** Event presence: active | left (after organizer "leave" / gap pool release). */
   judge_presence_status?: string | null;
   created_at: string;
+}
+
+export interface ActivateJudgeResponse {
+  judge_id: number;
+  judge_type: string | null;
+  qr_url: string;
+  message: string;
 }
 
 export interface Poster {
@@ -118,6 +126,8 @@ export interface LeaderboardEntry {
   external_avg_score: number;
   student_avg_score: number;
   evaluation_count: number;
+  external_evaluation_count: number;
+  student_evaluation_count: number;
   is_eligible: boolean;
   status: 'completed' | 'in_progress';
 }
@@ -210,6 +220,20 @@ export const organizerApi = {
 
   deleteJudge: async (id: number): Promise<void> => {
     await apiClient.delete(`/organizer/judges/${id}`);
+  },
+
+  activateJudge: async (judgeId: number): Promise<ActivateJudgeResponse> => {
+    const response = await apiClient.post<ActivateJudgeResponse>(
+      `/organizer/judges/${judgeId}/activate`
+    );
+    return response.data;
+  },
+
+  regenerateQr: async (judgeId: number): Promise<ActivateJudgeResponse & { judge_name: string }> => {
+    const response = await apiClient.post<ActivateJudgeResponse & { judge_name: string }>(
+      `/organizer/judges/${judgeId}/regenerate-qr`
+    );
+    return response.data;
   },
 
   /** Judge left event: unsubmitted work → gap pool; optional deactivate account (debug). */

@@ -119,14 +119,24 @@ export const JudgeDashboard: React.FC = () => {
           <p>Loading...</p>
         ) : (
           <div className="space-y-4">
+            {posters?.length === 0 && (
+              <IonCard>
+                <IonCardContent>
+                  <p style={{ textAlign: 'center', color: '#888' }}>
+                    No posters assigned yet. Please wait for the organizer to run the assignment.
+                  </p>
+                </IonCardContent>
+              </IonCard>
+            )}
             {posters?.map((poster) => (
               <IonCard key={poster.id}>
                 <IonCardHeader>
                   <IonCardTitle className="hci-poster-title">{poster.title}</IonCardTitle>
                 </IonCardHeader>
                 <IonCardContent>
+                  <p>Poster ID: {poster.id}</p>
                   <p>Category: {poster.category}</p>
-                  <p>Student: {poster.student_name}</p>
+                  <p>Student Name: {poster.student_name}</p>
                   <IonButton
                     expand="block"
                     onClick={() => history.push(`/judge/evaluation/${poster.id}`)}

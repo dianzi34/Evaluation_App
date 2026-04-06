@@ -230,7 +230,14 @@ def main():
             print("  first:", progress[0])
     print()
 
-    print("========== 19. GET leaderboard ==========")
+    print("========== 19. Close scoring window (unlock official leaderboard) ==========")
+    code, _ = req("PATCH", "/api/organizer/settings/evaluation-window", {"evaluation_open": False}, org_token)
+    if code != 200:
+        print("FAIL PATCH close window:", code)
+        failed.append("PATCH close evaluation window")
+    print()
+
+    print("========== 20. GET leaderboard (after window closed) ==========")
     code, leaderboard = req("GET", "/api/organizer/leaderboard?track=research", None, org_token)
     if code != 200:
         print("FAIL:", code, leaderboard)
@@ -239,27 +246,24 @@ def main():
         print("OK, count:", len(leaderboard))
     print()
 
-    # ---- 20. Scoring window closed -> 403 on submit ----
-    print("========== 20. Close evaluation window, judge submit -> 403 ==========")
-    code, _ = req("PATCH", "/api/organizer/settings/evaluation-window", {"evaluation_open": False}, org_token)
-    if code != 200:
-        print("FAIL PATCH close window:", code)
+    # ---- 21. Scoring window still closed -> 403 on judge submit ----
+    print("========== 21. Judge submit -> 403 (window closed) ==========")
+    if judge_token and my_posters:
+        pid2 = my_posters[1]["id"] if len(my_posters) > 1 else my_posters[0]["id"]
+        code, r = req("POST", f"/api/judge/evaluations/{pid2}/submit", {"criteria1": 3, "criteria2": 3, "criteria3": 3}, judge_token)
+        if code != 403:
+            print("Expected 403, got:", code, r)
+            failed.append("403 when window closed")
+        else:
+            print("OK got 403 as expected, detail:", r.get("detail"))
     else:
-        # submit again as judge (different poster if any, or same - resubmit now forbidden when closed)
-        if judge_token and my_posters:
-            pid2 = my_posters[1]["id"] if len(my_posters) > 1 else my_posters[0]["id"]
-            code, r = req("POST", f"/api/judge/evaluations/{pid2}/submit", {"criteria1": 3, "criteria2": 3, "criteria3": 3}, judge_token)
-            if code != 403:
-                print("Expected 403, got:", code, r)
-                failed.append("403 when window closed")
-            else:
-                print("OK got 403 as expected, detail:", r.get("detail"))
+        print("  SKIP (no judge posters)")
     code, _ = req("PATCH", "/api/organizer/settings/evaluation-window", {"evaluation_open": True}, org_token)
     print("  Re-opened window")
     print()
 
-    # ---- 21. Export (CSV) [optional - may not be implemented] ----
-    print("========== 21. Export evaluations (CSV) ==========")
+    # ---- 22. Export (CSV) [optional - may not be implemented] ----
+    print("========== 22. Export evaluations (CSV) ==========")
     code, raw_ev = req("GET", "/api/organizer/export/evaluations", None, org_token, raw=True)
     if code == 200:
         size = len(raw_ev) if isinstance(raw_ev, bytes) else 0

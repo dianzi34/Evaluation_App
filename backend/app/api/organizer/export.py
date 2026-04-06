@@ -2,14 +2,14 @@ import csv
 import io
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.dependencies import get_current_organizer
 from app.core.database import get_db
 from app.models.evaluation import Evaluation
 from app.models.user import User
-from app.services.leaderboard import build_leaderboard_items
+from app.services.leaderboard import assert_leaderboard_release_allowed, build_leaderboard_items
 
 router = APIRouter()
 
@@ -86,6 +86,10 @@ def export_leaderboard_csv(
     db: Session = Depends(get_db),
 ):
     """CSV export of leaderboard rows; same ordering and scores as GET /leaderboard."""
+    try:
+        assert_leaderboard_release_allowed(db)
+    except ValueError as e:
+        raise HTTPException(status_code=403, detail=str(e)) from e
     items = build_leaderboard_items(db, track, category)
     buf = io.StringIO()
     w = csv.writer(buf)
@@ -101,6 +105,8 @@ def export_leaderboard_csv(
             "external_avg_score",
             "student_avg_score",
             "evaluation_count",
+            "external_evaluation_count",
+            "student_evaluation_count",
             "is_eligible",
             "status",
         ]
@@ -118,6 +124,8 @@ def export_leaderboard_csv(
                 row.external_avg_score,
                 row.student_avg_score,
                 row.evaluation_count,
+                row.external_evaluation_count,
+                row.student_evaluation_count,
                 row.is_eligible,
                 row.status,
             ]

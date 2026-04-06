@@ -28,6 +28,8 @@ class LeaderboardItem(BaseModel):
     external_avg_score: float
     student_avg_score: float
     evaluation_count: int
+    external_evaluation_count: int
+    student_evaluation_count: int
     is_eligible: bool
     status: Literal["completed", "in_progress"]
 

@@ -21,6 +21,7 @@ import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 export const CheckinPage: React.FC = () => {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [personalEmail, setPersonalEmail] = useState('');
   const [judgeType, setJudgeType] = useState<'external' | 'student'>('external');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -42,6 +43,7 @@ export const CheckinPage: React.FC = () => {
         name: name.trim(),
         phone: phone.trim(),
         judge_type: judgeType,
+        personal_email: personalEmail.trim() || undefined,
       });
       setResult(data);
     } catch (err: unknown) {
@@ -92,6 +94,21 @@ export const CheckinPage: React.FC = () => {
             >
               {qrFullUrl}
             </p>
+            <div style={{ marginTop: 32 }}>
+              <IonButton
+                fill="outline"
+                onClick={() => {
+                  setResult(null);
+                  setName('');
+                  setPhone('');
+                  setPersonalEmail('');
+                  setJudgeType('external');
+                  setError('');
+                }}
+              >
+                Check in next judge
+              </IonButton>
+            </div>
           </div>
         </IonContent>
       </IonPage>
@@ -124,6 +141,16 @@ export const CheckinPage: React.FC = () => {
               onIonInput={(e) => setPhone(e.detail.value ?? '')}
               placeholder="Enter your phone number"
               type="tel"
+              clearInput
+            />
+          </IonItem>
+          <IonItem>
+            <IonLabel position="stacked">Personal Email</IonLabel>
+            <IonInput
+              value={personalEmail}
+              onIonInput={(e) => setPersonalEmail(e.detail.value ?? '')}
+              placeholder="Enter your personal email"
+              type="email"
               clearInput
             />
           </IonItem>

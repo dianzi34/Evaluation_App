@@ -1,12 +1,13 @@
 import csv
 import logging
+from datetime import datetime, timedelta, timezone
 from io import StringIO
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_organizer
 from app.core.database import get_db
-from app.core.security import get_password_hash
+from app.core.security import create_access_token, get_password_hash
 from app.api.organizer.common import get_or_create_event_setting
 from app.api.organizer.schemas import JudgeLeaveBody, JudgesUploadResponse
 from app.models.assignment import Assignment
@@ -59,6 +60,7 @@ def get_judges(
                     "judge_role": j.judge_role,
                     "account_status": j.account_status,
                     "checkin_phone": j.checkin_phone,
+                    "checkin_personal_email": getattr(j, "checkin_personal_email", None),
                     "checkin_at": checkin_at,
                     "judge_presence_status": getattr(j, "judge_presence_status", None),
                 })
@@ -290,6 +292,98 @@ def delete_judge(
     return {"message": "Deleted"}
 
 
+@router.post("/judges/{judge_id}/activate")
+def activate_judge(
+    judge_id: int,
+    current_user: User = Depends(get_current_organizer),
+    db: Session = Depends(get_db),
+):
+    """激活 backup 评委：更新状态、自增 token_version（使旧 QR token 失效）、颁发新 QR URL。"""
+    judge = (
+        db.query(User)
+        .filter(User.id == judge_id, User.role == UserRole.JUDGE)
+        .with_for_update()
+        .first()
+    )
+    if not judge:
+        raise HTTPException(status_code=404, detail="Judge not found")
+
+    if judge.judge_role != "backup":
+        raise HTTPException(
+            status_code=400,
+            detail="Only backup judges can be activated",
+        )
+
+    if judge.account_status == "assigned":
+        raise HTTPException(
+            status_code=400,
+            detail="Judge is already activated and checked in",
+        )
+
+    judge.account_status = "assigned"
+    judge.token_version = (judge.token_version or 0) + 1
+    judge.is_available_for_event = True
+    if judge.checkin_at is None:
+        judge.checkin_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(judge)
+
+    token = create_access_token(
+        data={"sub": str(judge.id), "role": "judge"},
+        token_version=judge.token_version,
+        expires_delta=timedelta(hours=4),
+    )
+
+    return {
+        "judge_id": judge.id,
+        "judge_type": judge.judge_type.value if judge.judge_type and hasattr(judge.judge_type, "value") else judge.judge_type,
+        "qr_url": f"/qr-login?token={token}",
+        "message": "Backup judge activated",
+    }
+
+
+@router.post("/judges/{judge_id}/regenerate-qr")
+def regenerate_qr(
+    judge_id: int,
+    current_user: User = Depends(get_current_organizer),
+    db: Session = Depends(get_db),
+):
+    """Regenerate QR for any assigned judge — use when judge loses QR or account needs to be taken over."""
+    judge = (
+        db.query(User)
+        .filter(User.id == judge_id, User.role == UserRole.JUDGE)
+        .with_for_update()
+        .first()
+    )
+    if not judge:
+        raise HTTPException(status_code=404, detail="Judge not found")
+
+    if judge.account_status != "assigned":
+        raise HTTPException(
+            status_code=400,
+            detail="Judge is not currently assigned. Only assigned judges can have QR regenerated.",
+        )
+
+    judge.token_version = (judge.token_version or 0) + 1
+    db.commit()
+    db.refresh(judge)
+
+    token = create_access_token(
+        data={"sub": str(judge.id), "role": "judge"},
+        token_version=judge.token_version,
+        expires_delta=timedelta(hours=4),
+    )
+
+    return {
+        "judge_id": judge.id,
+        "judge_name": judge.name,
+        "judge_type": judge.judge_type.value if judge.judge_type and hasattr(judge.judge_type, "value") else judge.judge_type,
+        "qr_url": f"/qr-login?token={token}",
+        "message": "QR regenerated — previous QR is now invalid",
+    }
+
+
+
 @router.post("/judges/{judge_id}/leave")
 def judge_leave_event(
     judge_id: int,
@@ -308,6 +402,8 @@ def judge_leave_event(
     )
     if not judge:
         raise HTTPException(status_code=404, detail="Judge not found")
+    if judge.judge_presence_status == "left":
+        raise HTTPException(status_code=400, detail="Judge has already left the event")
     opts = body or JudgeLeaveBody()
     es = get_or_create_event_setting(db)
     gaps_added, removed = prd_alloc.release_judge_assignments_to_gap_pool(db, judge)
