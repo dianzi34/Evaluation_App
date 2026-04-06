@@ -9,13 +9,21 @@ import {
   IonToolbar,
 } from '@ionic/react';
 import { EventBrandToolbar } from '../layout/EventBrandToolbar';
+import type { LeaderboardTrack } from '../../api/judge';
 
 interface EvaluationGuideModalProps {
   isOpen: boolean;
   onDismiss: () => void;
+  /** Research: all three criteria. Discovery & Seeds: Criteria 1 & 3 only (no Execution & Rigor). */
+  awardTrack?: LeaderboardTrack;
 }
 
-export function EvaluationGuideModal({ isOpen, onDismiss }: EvaluationGuideModalProps) {
+export function EvaluationGuideModal({
+  isOpen,
+  onDismiss,
+  awardTrack = 'research',
+}: EvaluationGuideModalProps) {
+  const isResearch = awardTrack === 'research';
   return (
     <IonModal
       isOpen={isOpen}
@@ -44,6 +52,13 @@ export function EvaluationGuideModal({ isOpen, onDismiss }: EvaluationGuideModal
               <li>Exceptional; stands out as exemplary</li>
             </ol>
 
+            {!isResearch && (
+              <p className="ion-text-center ion-margin-bottom text-sm" style={{ color: 'var(--hci-button-red)' }}>
+                Discovery &amp; Seeds of Innovation: two criteria — <strong>Criteria 1</strong> and{' '}
+                <strong>Criteria 2</strong> below. Execution &amp; Rigor does not apply to this award.
+              </p>
+            )}
+
             <h3 className="ion-text-center ion-margin-top ion-margin-bottom hci-evaluation-guide-criteria">
               Criteria 1 Significance &amp; Innovation
             </h3>
@@ -64,26 +79,30 @@ export function EvaluationGuideModal({ isOpen, onDismiss }: EvaluationGuideModal
               <li>Potential value to end users/industry</li>
             </ul>
 
-            <h3 className="ion-text-center ion-margin-top ion-margin-bottom hci-evaluation-guide-criteria">
-              Criteria 2 Execution &amp; Rigor
-            </h3>
-            <p className="ion-no-margin ion-margin-bottom">
-              <strong>Research-based project</strong>
-            </p>
-            <ul className="ion-margin-bottom hci-evaluation-guide-num-list">
-              <li>Quality and appropriateness of methodology</li>
-              <li>Rigor in data analysis and interpretation of results</li>
-            </ul>
-            <p className="ion-no-margin ion-margin-bottom">
-              <strong>Non-research-based project</strong>
-            </p>
-            <ul className="ion-margin-bottom hci-evaluation-guide-num-list">
-              <li>Completeness and functionality of the system or prototype</li>
-              <li>Technical complexity or sophistication of the implementation</li>
-            </ul>
+            {isResearch && (
+              <>
+                <h3 className="ion-text-center ion-margin-top ion-margin-bottom hci-evaluation-guide-criteria">
+                  Criteria 2 Execution &amp; Rigor
+                </h3>
+                <p className="ion-no-margin ion-margin-bottom">
+                  <strong>Research-based project</strong>
+                </p>
+                <ul className="ion-margin-bottom hci-evaluation-guide-num-list">
+                  <li>Quality and appropriateness of methodology</li>
+                  <li>Rigor in data analysis and interpretation of results</li>
+                </ul>
+                <p className="ion-no-margin ion-margin-bottom">
+                  <strong>Non-research-based project</strong>
+                </p>
+                <ul className="ion-margin-bottom hci-evaluation-guide-num-list">
+                  <li>Completeness and functionality of the system or prototype</li>
+                  <li>Technical complexity or sophistication of the implementation</li>
+                </ul>
+              </>
+            )}
 
             <h3 className="ion-text-center ion-margin-top ion-margin-bottom hci-evaluation-guide-criteria">
-              Criteria 3 Presentation &amp; Collaboration
+              {isResearch ? 'Criteria 3 ' : 'Criteria 2 '}Presentation &amp; Collaboration
             </h3>
             <ul className="ion-margin-bottom hci-evaluation-guide-num-list">
               <li>Poster are well-organized, visually appealing, and logically structured</li>

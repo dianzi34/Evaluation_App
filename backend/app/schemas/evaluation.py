@@ -2,6 +2,8 @@ from pydantic import BaseModel, field_validator
 from datetime import datetime
 from typing import Optional, Dict, Any
 
+from app.models.poster import LeaderboardTrack
+
 
 class EvaluationBase(BaseModel):
     criteria1: int  # 1-5 scale: Significance & Innovation
@@ -55,4 +57,11 @@ class EvaluationSubmitResponse(Evaluation):
     """POST /judge/evaluations/{id}/submit: same as Evaluation plus optional Phase2 gap task."""
 
     gap_assigned_poster_id: int | None = None
+
+
+class EvaluationGetResponse(BaseModel):
+    """GET /judge/evaluations/{poster_id}: evaluation row (if any) + poster award track (always)."""
+
+    evaluation: Evaluation | None
+    poster_leaderboard_track: LeaderboardTrack
 

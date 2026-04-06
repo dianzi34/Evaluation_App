@@ -16,6 +16,7 @@ from app.schemas.in_app_message import JudgeMessageItem
 from app.schemas.evaluation import (
     Evaluation as EvaluationSchema,
     EvaluationCreate,
+    EvaluationGetResponse,
     EvaluationSubmitResponse,
 )
 from pydantic import BaseModel
@@ -141,18 +142,35 @@ def get_assigned_posters(
     return posters
 
 
-@router.get("/evaluations/{poster_id}", response_model=EvaluationSchema | None)
+@router.get("/evaluations/{poster_id}", response_model=EvaluationGetResponse)
 def get_evaluation(
     poster_id: int,
     current_user: User = Depends(get_current_judge),
     db: Session = Depends(get_db),
 ):
+    assignment = (
+        db.query(Assignment)
+        .filter(Assignment.poster_id == poster_id, Assignment.judge_id == current_user.id)
+        .first()
+    )
+    if not assignment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Poster not assigned to this judge",
+        )
+    poster = db.query(Poster).filter(Poster.id == poster_id).first()
+    if not poster:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Poster not found")
     evaluation = (
         db.query(Evaluation)
         .filter(Evaluation.poster_id == poster_id, Evaluation.judge_id == current_user.id)
         .first()
     )
-    return evaluation
+    ev_out = EvaluationSchema.model_validate(evaluation, from_attributes=True) if evaluation else None
+    return EvaluationGetResponse(
+        evaluation=ev_out,
+        poster_leaderboard_track=poster.leaderboard_track,
+    )
 
 
 @router.get("/messages/unread-count")

@@ -6,8 +6,6 @@ import {
   IonCardContent,
   IonContent,
   IonHeader,
-  IonItem,
-  IonLabel,
   IonPage,
   IonRange,
   IonTextarea,
@@ -18,7 +16,7 @@ import {
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useHistory, useParams } from 'react-router-dom';
-import { judgeApi } from '../../api/judge';
+import { judgeApi, type LeaderboardTrack } from '../../api/judge';
 import { useEvaluationStore } from '../../store/evaluationStore';
 import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 import { EvaluationGuideModal } from '../../components/judge/EvaluationGuideModal';
@@ -36,9 +34,14 @@ export const JudgeEvaluation: React.FC = () => {
   const [comments, setComments] = useState('');
   const [guideModalOpen, setGuideModalOpen] = useState(false);
 
-  const { data: existingEvaluation, isLoading } = useQuery({
+  const {
+    data: evalDetail,
+    isLoading: evalLoading,
+    isError: evalError,
+  } = useQuery({
     queryKey: ['evaluation', posterId],
     queryFn: () => judgeApi.getEvaluation(Number(posterId)),
+    retry: false,
   });
 
   const { data: assignedPosters } = useQuery({
@@ -47,6 +50,11 @@ export const JudgeEvaluation: React.FC = () => {
   });
 
   const poster = assignedPosters?.find((p) => p.id === Number(posterId));
+  const existingEvaluation = evalDetail?.evaluation ?? null;
+  /** Authoritative track from GET /evaluations (not only the poster list). */
+  const awardTrack: LeaderboardTrack =
+    evalDetail?.poster_leaderboard_track ?? poster?.leaderboard_track ?? 'research';
+  const isResearchAward = awardTrack === 'research';
 
   // Depend on stable fields only — refetches that return a new object reference
   // must not reset scores while dragging.
@@ -81,26 +89,34 @@ export const JudgeEvaluation: React.FC = () => {
     getDraft,
   ]);
 
-  // Auto-save draft locally and to backend
+  // Auto-save local draft (also after submit — judges may resubmit while window is open); sync to backend only while not yet submitted
   useEffect(() => {
-    if (!existingEvaluation?.submitted_at) {
-      const timer = setTimeout(() => {
-        const criteria = { criteria1, criteria2, criteria3, comments };
-        saveDraft(Number(posterId), criteria);
+    const timer = setTimeout(() => {
+      const criteria = { criteria1, criteria2, criteria3, comments };
+      saveDraft(Number(posterId), criteria);
+      if (!existingEvaluation?.submitted_at) {
         judgeApi.saveDraft(Number(posterId), criteria).catch(() => {
           // Silent failure — local draft still saved
         });
-      }, 2000);
+      }
+    }, 2000);
 
-      return () => clearTimeout(timer);
-    }
-  }, [criteria1, criteria2, criteria3, comments, posterId, saveDraft, existingEvaluation]);
+    return () => clearTimeout(timer);
+  }, [
+    criteria1,
+    criteria2,
+    criteria3,
+    comments,
+    posterId,
+    saveDraft,
+    existingEvaluation?.submitted_at,
+  ]);
 
   const submitMutation = useMutation({
     mutationFn: () =>
       judgeApi.submitEvaluation(Number(posterId), {
         criteria1,
-        criteria2,
+        ...(isResearchAward ? { criteria2 } : {}),
         criteria3,
         comments,
       }),
@@ -115,7 +131,11 @@ export const JudgeEvaluation: React.FC = () => {
           color: 'success',
         });
       }
-      history.push(`/judge/review/${posterId}`);
+      present({
+        message: data.submission_version && data.submission_version > 1 ? 'Evaluation updated.' : 'Evaluation submitted.',
+        duration: 2500,
+        color: 'success',
+      });
     },
     onError: (err: any) => {
       const status = err.response?.status;
@@ -129,14 +149,10 @@ export const JudgeEvaluation: React.FC = () => {
   });
 
   const handleSubmit = () => {
-    if (existingEvaluation?.submitted_at) {
-      alert('This evaluation has already been submitted');
-      return;
-    }
     submitMutation.mutate();
   };
 
-  if (isLoading) {
+  if (evalLoading) {
     return (
       <IonPage>
         <IonHeader>
@@ -153,8 +169,30 @@ export const JudgeEvaluation: React.FC = () => {
     );
   }
 
-  // `null` API result must not count as submitted (`undefined !== null` was true and disabled sliders).
-  const isSubmitted = Boolean(existingEvaluation?.submitted_at);
+  if (evalError) {
+    return (
+      <IonPage>
+        <IonHeader>
+          <EventBrandToolbar />
+          <IonToolbar>
+            <IonButtons slot="start">
+              <IonBackButton defaultHref="/judge/dashboard" />
+            </IonButtons>
+            <IonTitle>Cannot load</IonTitle>
+          </IonToolbar>
+        </IonHeader>
+        <IonContent className="ion-padding">
+          <p className="ion-margin-bottom">
+            This poster is not assigned to you, or the evaluation could not be loaded. Return to the
+            dashboard and open the poster from your list.
+          </p>
+          <IonButton expand="block" onClick={() => history.push('/judge/dashboard')}>
+            Back to Dashboard
+          </IonButton>
+        </IonContent>
+      </IonPage>
+    );
+  }
 
   const posterHeadline =
     poster?.title ?? (assignedPosters ? `Poster #${posterId}` : 'Evaluate Poster');
@@ -173,22 +211,34 @@ export const JudgeEvaluation: React.FC = () => {
         </IonHeader>
         <IonContent className="ion-padding">
           <div className="space-y-6">
-            {poster && (
-              <div className="ion-margin-bottom">
-                <p className="ion-no-margin text-sm" style={{ opacity: 0.8 }}>
-                  <strong>Category:</strong> {poster.category}
-                </p>
-                <p className="ion-no-margin ion-margin-top text-sm" style={{ opacity: 0.8 }}>
-                  <strong>Student:</strong> {poster.student_name}
-                </p>
-              </div>
-            )}
-            {assignedPosters && !poster && (
-              <p className="ion-margin-bottom text-sm" style={{ color: 'var(--ion-color-warning)' }}>
-                This poster is not in your assigned list. If you opened an old link, go back to the
-                dashboard.
+            <div className="ion-margin-bottom">
+              {poster ? (
+                <>
+                  <p className="ion-no-margin text-sm" style={{ opacity: 0.8 }}>
+                    <strong>Category:</strong> {poster.category}
+                  </p>
+                  <p className="ion-no-margin ion-margin-top text-sm" style={{ opacity: 0.8 }}>
+                    <strong>Student:</strong> {poster.student_name}
+                  </p>
+                </>
+              ) : (
+                assignedPosters && (
+                  <p className="ion-no-margin text-sm" style={{ opacity: 0.8 }}>
+                    <strong>Poster:</strong> #{posterId}
+                  </p>
+                )
+              )}
+              <p className="ion-no-margin ion-margin-top text-sm" style={{ opacity: 0.8 }}>
+                <strong>Award:</strong>{' '}
+                {isResearchAward ? 'Research' : 'Discovery & Seeds of Innovation'}
               </p>
-            )}
+              {!isResearchAward && (
+                <p className="ion-no-margin ion-margin-top text-xs" style={{ opacity: 0.75 }}>
+                  Two criteria: Criteria 1 and Criteria 2 only. Execution &amp; Rigor does not apply
+                  to this award.
+                </p>
+              )}
+            </div>
             <IonCard className="hci-judge-eval-guide ion-margin-bottom">
               <IonCardContent>
                 <h2 className="ion-text-center ion-no-margin hci-judge-eval-guide-title">
@@ -223,28 +273,30 @@ export const JudgeEvaluation: React.FC = () => {
                 value={criteria1}
                 onIonInput={(e) => setCriteria1(e.detail.value as number)}
                 onIonChange={(e) => setCriteria1(e.detail.value as number)}
-                disabled={isSubmitted}
               />
             </div>
 
-            <div className="pb-2">
-              <h2 className="ion-no-margin">Criteria 2 Execution &amp; Rigor</h2>
-              <p className="ion-no-margin ion-margin-bottom">Score: {criteria2}/5</p>
-              <IonRange
-                min={1}
-                max={5}
-                step={1}
-                pin
-                snaps
-                value={criteria2}
-                onIonInput={(e) => setCriteria2(e.detail.value as number)}
-                onIonChange={(e) => setCriteria2(e.detail.value as number)}
-                disabled={isSubmitted}
-              />
-            </div>
+            {isResearchAward && (
+              <div className="pb-2">
+                <h2 className="ion-no-margin">Criteria 2 Execution &amp; Rigor</h2>
+                <p className="ion-no-margin ion-margin-bottom">Score: {criteria2}/5</p>
+                <IonRange
+                  min={1}
+                  max={5}
+                  step={1}
+                  pin
+                  snaps
+                  value={criteria2}
+                  onIonInput={(e) => setCriteria2(e.detail.value as number)}
+                  onIonChange={(e) => setCriteria2(e.detail.value as number)}
+                />
+              </div>
+            )}
 
             <div className="pb-2">
-              <h2 className="ion-no-margin">Criteria 3 Presentation &amp; Collaboration</h2>
+              <h2 className="ion-no-margin">
+                {isResearchAward ? 'Criteria 3 ' : 'Criteria 2 '}Presentation &amp; Collaboration
+              </h2>
               <p className="ion-no-margin ion-margin-bottom">Score: {criteria3}/5</p>
               <IonRange
                 min={1}
@@ -255,35 +307,47 @@ export const JudgeEvaluation: React.FC = () => {
                 value={criteria3}
                 onIonInput={(e) => setCriteria3(e.detail.value as number)}
                 onIonChange={(e) => setCriteria3(e.detail.value as number)}
-                disabled={isSubmitted}
               />
             </div>
 
-            <IonItem>
-              <IonLabel position="stacked">Comments</IonLabel>
-              <IonTextarea
-                value={comments}
-                onIonInput={(e) => setComments(e.detail.value!)}
-                disabled={isSubmitted}
-                rows={4}
-              />
-            </IonItem>
+            <div className="pb-2">
+              <h2 className="ion-no-margin">Comments</h2>
+              <div className="hci-judge-comments-outline ion-margin-top">
+                <IonTextarea
+                  className="hci-judge-comments-textarea"
+                  value={comments}
+                  onIonInput={(e) => setComments(e.detail.value!)}
+                  rows={4}
+                />
+              </div>
+            </div>
 
-            {!isSubmitted && (
-              <IonButton expand="block" onClick={handleSubmit} disabled={submitMutation.isPending}>
-                {submitMutation.isPending ? 'Submitting...' : 'Submit Evaluation'}
-              </IonButton>
-            )}
+            <IonButton expand="block" onClick={handleSubmit} disabled={submitMutation.isPending}>
+              {submitMutation.isPending
+                ? 'Submitting...'
+                : existingEvaluation?.submitted_at
+                  ? 'Resubmit evaluation'
+                  : 'Submit Evaluation'}
+            </IonButton>
 
-            {isSubmitted && (
-              <IonButton expand="block" onClick={() => history.push(`/judge/review/${posterId}`)}>
-                View Submitted Evaluation
+            {existingEvaluation?.submitted_at && (
+              <IonButton
+                expand="block"
+                fill="outline"
+                className="ion-margin-top"
+                onClick={() => history.push(`/judge/review/${posterId}`)}
+              >
+                View summary
               </IonButton>
             )}
           </div>
         </IonContent>
       </IonPage>
-      <EvaluationGuideModal isOpen={guideModalOpen} onDismiss={() => setGuideModalOpen(false)} />
+      <EvaluationGuideModal
+        isOpen={guideModalOpen}
+        onDismiss={() => setGuideModalOpen(false)}
+        awardTrack={awardTrack}
+      />
     </>
   );
 };

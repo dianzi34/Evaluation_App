@@ -16,16 +16,21 @@ import {
 } from '@ionic/react';
 import { useQuery } from '@tanstack/react-query';
 import { useHistory, useParams } from 'react-router-dom';
-import { judgeApi } from '../../api/judge';
+import { judgeApi, type LeaderboardTrack } from '../../api/judge';
 import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 
 export const JudgeReview: React.FC = () => {
   const { posterId } = useParams<{ posterId: string }>();
   const history = useHistory();
 
-  const { data: evaluation, isLoading } = useQuery({
+  const {
+    data: evalDetail,
+    isLoading: evalLoading,
+    isError: evalError,
+  } = useQuery({
     queryKey: ['evaluation', posterId],
     queryFn: () => judgeApi.getEvaluation(Number(posterId)),
+    retry: false,
   });
 
   const { data: assignedPosters } = useQuery({
@@ -34,8 +39,11 @@ export const JudgeReview: React.FC = () => {
   });
 
   const poster = assignedPosters?.find((p) => p.id === Number(posterId));
+  const evaluation = evalDetail?.evaluation ?? null;
+  const awardTrack: LeaderboardTrack =
+    evalDetail?.poster_leaderboard_track ?? poster?.leaderboard_track ?? 'research';
 
-  if (isLoading) {
+  if (evalLoading) {
     return (
       <IonPage>
         <IonHeader>
@@ -52,7 +60,7 @@ export const JudgeReview: React.FC = () => {
     );
   }
 
-  if (!evaluation) {
+  if (evalError || !evaluation) {
     return (
       <IonPage>
         <IonHeader>
@@ -65,7 +73,11 @@ export const JudgeReview: React.FC = () => {
           </IonToolbar>
         </IonHeader>
         <IonContent className="ion-padding">
-          <p>Evaluation not found</p>
+          <p className="ion-margin-bottom">
+            {evalError
+              ? 'Could not load this evaluation. Open the poster from your dashboard if you are assigned to it.'
+              : 'Evaluation not found'}
+          </p>
           <IonButton onClick={() => history.push('/judge/dashboard')}>Back to Dashboard</IonButton>
         </IonContent>
       </IonPage>
@@ -87,21 +99,28 @@ export const JudgeReview: React.FC = () => {
         </IonToolbar>
       </IonHeader>
       <IonContent className="ion-padding">
-        {poster && (
-          <div className="ion-margin-bottom">
-            <p className="ion-no-margin text-sm" style={{ opacity: 0.8 }}>
-              <strong>Category:</strong> {poster.category}
-            </p>
-            <p className="ion-no-margin ion-margin-top text-sm" style={{ opacity: 0.8 }}>
-              <strong>Student:</strong> {poster.student_name}
-            </p>
-          </div>
-        )}
-        {assignedPosters && !poster && (
-          <p className="ion-margin-bottom text-sm" style={{ color: 'var(--ion-color-warning)' }}>
-            This poster is not in your assigned list.
+        <div className="ion-margin-bottom">
+          {poster ? (
+            <>
+              <p className="ion-no-margin text-sm" style={{ opacity: 0.8 }}>
+                <strong>Category:</strong> {poster.category}
+              </p>
+              <p className="ion-no-margin ion-margin-top text-sm" style={{ opacity: 0.8 }}>
+                <strong>Student:</strong> {poster.student_name}
+              </p>
+            </>
+          ) : (
+            assignedPosters && (
+              <p className="ion-no-margin text-sm" style={{ opacity: 0.8 }}>
+                <strong>Poster:</strong> #{posterId}
+              </p>
+            )
+          )}
+          <p className="ion-no-margin ion-margin-top text-sm" style={{ opacity: 0.8 }}>
+            <strong>Award:</strong>{' '}
+            {awardTrack === 'research' ? 'Research' : 'Discovery & Seeds of Innovation'}
           </p>
-        )}
+        </div>
         <IonCard>
           <IonCardHeader>
             <IonCardTitle>Submitted Evaluation</IonCardTitle>
@@ -113,15 +132,21 @@ export const JudgeReview: React.FC = () => {
                 <p>{evaluation.criteria1}/5</p>
               </IonLabel>
             </IonItem>
+            {evaluation.criteria2 != null && (
+              <IonItem>
+                <IonLabel>
+                  <h2>Criteria 2 Execution &amp; Rigor</h2>
+                  <p>{evaluation.criteria2}/5</p>
+                </IonLabel>
+              </IonItem>
+            )}
             <IonItem>
               <IonLabel>
-                <h2>Criteria 2 Execution &amp; Rigor</h2>
-                <p>{evaluation.criteria2}/5</p>
-              </IonLabel>
-            </IonItem>
-            <IonItem>
-              <IonLabel>
-                <h2>Criteria 3 Presentation &amp; Collaboration</h2>
+                <h2>
+                  {awardTrack === 'research'
+                    ? 'Criteria 3 Presentation & Collaboration'
+                    : 'Criteria 2 Presentation & Collaboration'}
+                </h2>
                 <p>{evaluation.criteria3}/5</p>
               </IonLabel>
             </IonItem>
@@ -141,7 +166,10 @@ export const JudgeReview: React.FC = () => {
             </IonItem>
           </IonCardContent>
         </IonCard>
-        <IonButton expand="block" onClick={() => history.push('/judge/dashboard')}>
+        <IonButton expand="block" onClick={() => history.push(`/judge/evaluation/${posterId}`)}>
+          Edit evaluation
+        </IonButton>
+        <IonButton expand="block" fill="outline" className="ion-margin-top" onClick={() => history.push('/judge/dashboard')}>
           Back to Dashboard
         </IonButton>
       </IonContent>

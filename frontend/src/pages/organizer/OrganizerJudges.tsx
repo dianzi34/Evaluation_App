@@ -397,35 +397,6 @@ export const OrganizerJudges: React.FC = () => {
     },
   });
 
-  const regenerateQrMutation = useMutation({
-    mutationFn: (judgeId: number) => organizerApi.regenerateQr(judgeId),
-    onSuccess: async (data) => {
-      queryClient.invalidateQueries({ queryKey: ['judges'] });
-      await queryClient.refetchQueries({ queryKey: ['judges'] });
-      setActivateResult({ qr_url: data.qr_url, judge_name: data.judge_name });
-      setShowActivateModal(true);
-    },
-    onError: (error: any) => {
-      present({ message: error.response?.data?.detail || 'Failed to regenerate QR', duration: 3000, color: 'danger' });
-    },
-  });
-
-  const leaveMutation = useMutation({
-    mutationFn: (judgeId: number) => organizerApi.judgeLeave(judgeId),
-    onSuccess: async (data) => {
-      queryClient.invalidateQueries({ queryKey: ['judges'] });
-      await queryClient.refetchQueries({ queryKey: ['judges'] });
-      present({
-        message: `Judge removed. ${data.gaps_added} gap(s) released, ${data.assignments_filled_from_gaps} refilled.`,
-        duration: 4000,
-        color: 'warning',
-      });
-    },
-    onError: (error: any) => {
-      present({ message: error.response?.data?.detail || 'Failed to mark judge as left', duration: 3000, color: 'danger' });
-    },
-  });
-
   const handleAdd = () => {
     setFormData({ email: '', name: '', password: '', judge_type: 'external' });
     setShowAddModal(true);

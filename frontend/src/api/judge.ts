@@ -1,12 +1,17 @@
 import { apiClient } from './client';
 import { EvaluationCriteria } from '../store/evaluationStore';
 
+/** Matches `Poster.leaderboard_track` — which award / leaderboard this poster competes in */
+export type LeaderboardTrack = 'research' | 'discovery_seeds';
+
 export interface Poster {
   id: number;
   title: string;
   category: string;
   student_name: string;
-  qr_code: string;
+  /** Defaults to research if omitted (older API responses). */
+  leaderboard_track?: LeaderboardTrack;
+  qr_code: string | null;
   created_at: string;
 }
 
@@ -19,6 +24,7 @@ export interface Evaluation {
   criteria3: number;
   comments?: string;
   submitted_at: string | null;
+  submission_version?: number;
   created_at: string;
   /** May be null for older DB rows created before `updated_at` was set on insert */
   updated_at: string | null;
@@ -29,9 +35,16 @@ export interface EvaluationSubmitResult extends Evaluation {
   gap_assigned_poster_id?: number | null;
 }
 
+/** GET /judge/evaluations/{poster_id} — always includes poster award track when assigned. */
+export interface EvaluationDetailResponse {
+  evaluation: Evaluation | null;
+  poster_leaderboard_track: LeaderboardTrack;
+}
+
 export interface EvaluationRequest {
   criteria1: number;
-  criteria2: number;
+  /** Omitted or null for Discovery & Seeds posters (Execution & Rigor not scored). */
+  criteria2?: number | null;
   criteria3: number;
   comments?: string;
 }
@@ -82,8 +95,8 @@ export const judgeApi = {
     return response.data;
   },
 
-  getEvaluation: async (posterId: number): Promise<Evaluation | null> => {
-    const response = await apiClient.get<Evaluation | null>(`/judge/evaluations/${posterId}`);
+  getEvaluation: async (posterId: number): Promise<EvaluationDetailResponse> => {
+    const response = await apiClient.get<EvaluationDetailResponse>(`/judge/evaluations/${posterId}`);
     return response.data;
   },
 
