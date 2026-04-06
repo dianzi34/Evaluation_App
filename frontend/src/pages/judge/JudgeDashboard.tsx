@@ -10,10 +10,10 @@ import {
   IonTitle,
   IonToolbar,
 } from '@ionic/react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHistory } from 'react-router-dom';
-import { judgeApi } from '../../api/judge';
+import { judgeApi, type Poster } from '../../api/judge';
 import { useAuthStore } from '../../store/authStore';
 import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 
@@ -34,13 +34,24 @@ export const JudgeDashboard: React.FC = () => {
     queryFn: judgeApi.getAssignedPosters,
   });
 
-  const { data: tasksSummary } = useQuery({
+  const { data: tasksSummary, isLoading: tasksLoading } = useQuery({
     queryKey: ['judge-tasks-summary'],
     queryFn: judgeApi.getTasksSummary,
   });
 
   const checkedIn = me?.is_available_for_event ?? false;
   const pendingCount = tasksSummary?.pending?.length ?? 0;
+
+  /** Not submitted yet vs submitted at least once (same rules as /tasks/summary `pending`). */
+  const posterGroups = useMemo(() => {
+    const empty = { notEvaluated: [] as Poster[], evaluatedAtLeastOnce: [] as Poster[] };
+    if (!posters?.length || !tasksSummary) return empty;
+    const pendingIds = new Set(tasksSummary.pending.map((p) => p.poster_id));
+    return {
+      notEvaluated: posters.filter((p) => pendingIds.has(p.id)),
+      evaluatedAtLeastOnce: posters.filter((p) => !pendingIds.has(p.id)),
+    };
+  }, [posters, tasksSummary]);
 
   const handleLogout = () => {
     logout();
@@ -102,40 +113,77 @@ export const JudgeDashboard: React.FC = () => {
         )}
         {pendingCount > 0 && (
           <IonCard color="warning" className="ion-margin-bottom">
-            <IonCardHeader>
-              <IonCardTitle>Pending tasks</IonCardTitle>
-            </IonCardHeader>
             <IonCardContent>
-              <p>{pendingCount} poster(s) not yet submitted:</p>
-              <ul className="ion-margin-top">
-                {tasksSummary!.pending.map((p) => (
-                  <li key={p.poster_id}>{p.title} ({p.category})</li>
-                ))}
-              </ul>
+              <p className="ion-no-margin">
+                {pendingCount} poster{pendingCount === 1 ? '' : 's'} not yet submitted
+              </p>
             </IonCardContent>
           </IonCard>
         )}
-        {(meLoading || postersLoading) ? (
+        {meLoading || postersLoading || tasksLoading ? (
           <p>Loading...</p>
         ) : (
           <div className="space-y-4">
-            {posters?.map((poster) => (
-              <IonCard key={poster.id}>
-                <IonCardHeader>
-                  <IonCardTitle className="hci-poster-title">{poster.title}</IonCardTitle>
-                </IonCardHeader>
-                <IonCardContent>
-                  <p>Category: {poster.category}</p>
-                  <p>Student: {poster.student_name}</p>
-                  <IonButton
-                    expand="block"
-                    onClick={() => history.push(`/judge/evaluation/${poster.id}`)}
-                  >
-                    Evaluate
-                  </IonButton>
-                </IonCardContent>
-              </IonCard>
-            ))}
+            {posterGroups.notEvaluated.length > 0 && (
+              <>
+                <h2
+                  className="ion-no-margin ion-margin-bottom rounded-lg px-3 py-2 text-lg font-semibold text-white"
+                  style={{ background: 'var(--hci-button-red)' }}
+                >
+                  Unsubmitted Posters
+                </h2>
+                {posterGroups.notEvaluated.map((poster) => (
+                  <IonCard key={poster.id}>
+                    <IonCardHeader>
+                      <IonCardTitle className="hci-poster-title">{poster.title}</IonCardTitle>
+                    </IonCardHeader>
+                    <IonCardContent>
+                      <p>Category: {poster.category}</p>
+                      <p>Student: {poster.student_name}</p>
+                      <div className="flex justify-center">
+                        <IonButton
+                          size="small"
+                          className="uppercase"
+                          onClick={() => history.push(`/judge/evaluation/${poster.id}`)}
+                        >
+                          Evaluate
+                        </IonButton>
+                      </div>
+                    </IonCardContent>
+                  </IonCard>
+                ))}
+              </>
+            )}
+            {posterGroups.evaluatedAtLeastOnce.length > 0 && (
+              <>
+                <h2
+                  className="ion-no-margin ion-margin-bottom rounded-lg px-3 py-2 text-lg font-semibold text-white"
+                  style={{ background: 'var(--hci-button-red)' }}
+                >
+                  Submitted Posters
+                </h2>
+                {posterGroups.evaluatedAtLeastOnce.map((poster) => (
+                  <IonCard key={poster.id}>
+                    <IonCardHeader>
+                      <IonCardTitle className="hci-poster-title">{poster.title}</IonCardTitle>
+                    </IonCardHeader>
+                    <IonCardContent>
+                      <p>Category: {poster.category}</p>
+                      <p>Student: {poster.student_name}</p>
+                      <div className="flex justify-center">
+                        <IonButton
+                          size="small"
+                          className="uppercase"
+                          onClick={() => history.push(`/judge/evaluation/${poster.id}`)}
+                        >
+                          Update
+                        </IonButton>
+                      </div>
+                    </IonCardContent>
+                  </IonCard>
+                ))}
+              </>
+            )}
           </div>
         )}
       </IonContent>

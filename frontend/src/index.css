@@ -108,6 +108,21 @@ ion-button.hci-judge-eval-guide-check {
   --border-radius: 9999px;
 }
 
+/* Judge evaluation — comments box outline (brand red) */
+.hci-judge-comments-outline {
+  border: 2px solid var(--hci-button-red);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+ion-textarea.hci-judge-comments-textarea {
+  --border-width: 0;
+  --highlight-height: 0px;
+  --padding-start: 12px;
+  --padding-end: 12px;
+  --padding-top: 10px;
+}
+
 /* Full-screen evaluation guide modal (CHECK button) */
 ion-modal.hci-evaluation-guide-modal {
   --width: 100%;

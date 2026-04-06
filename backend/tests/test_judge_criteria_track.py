@@ -56,9 +56,11 @@ def test_discovery_draft_omits_c2_persisted_null(client, db_session):
     g = client.get(f"/api/judge/evaluations/{poster.id}", headers=h)
     assert g.status_code == 200
     body = g.json()
-    assert body["criteria2"] is None
-    assert body["criteria1"] == 4
-    assert body["criteria3"] == 5
+    assert body["poster_leaderboard_track"] == "discovery_seeds"
+    ev = body["evaluation"]
+    assert ev["criteria2"] is None
+    assert ev["criteria1"] == 4
+    assert ev["criteria3"] == 5
 
 
 def test_research_draft_requires_c2(client, db_session):
