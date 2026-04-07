@@ -186,6 +186,19 @@ def create_assignment_manual(
             detail="Judge must have judge_type set to assign slot_type (external/student)",
         )
 
+    jt = judge.judge_type.value if hasattr(judge.judge_type, "value") else str(judge.judge_type)
+    cap = poster.external_slots if jt == "external" else poster.student_slots
+    current = (
+        db.query(Assignment)
+        .filter(Assignment.poster_id == body.poster_id, Assignment.slot_type == jt)
+        .count()
+    )
+    if current >= cap:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Poster already has {current}/{cap} {jt} judges assigned",
+        )
+
     assignment = Assignment(
         poster_id=body.poster_id,
         judge_id=body.judge_id,

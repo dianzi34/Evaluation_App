@@ -4,10 +4,8 @@ Seed realistic scale data for manual Live Monitor / API testing (dev DB only).
 
 Creates (idempotent by email / poster title prefix):
   - 60 posters: title "LiveSim Poster {001..060}" @ livesim.local domain unused; unique qr_code
-  - 30 external regular judges (judge_role=regular, account_status=assigned)
-  - 20 student regular judges
-  - 10 external backup (judge_role=backup)
-  - 10 student backup
+  - 30 external judges (judge_role=regular, account_status=assigned)
+  - 20 student judges (judge_role=regular, account_status=assigned)
 
 All judge emails: *@livesim.local — password 1234 (bcrypt).
 
@@ -167,59 +165,33 @@ def ensure_judge(
 
 
 def seed_judges(db, hp: str) -> dict[str, int]:
-    created = {"ext_r": 0, "stu_r": 0, "ext_b": 0, "stu_b": 0}
+    created = {"ext": 0, "stu": 0}
     for i in range(1, 31):
-        email = f"livesim_ext_r_{i:02d}@{EMAIL_DOMAIN}"
+        email = f"livesim_ext_{i:02d}@{EMAIL_DOMAIN}"
         if ensure_judge(
             db,
             email=email,
-            name=f"LiveSim Ext R{i:02d}",
+            name=f"LiveSim Ext {i:02d}",
             judge_type=JudgeType.EXTERNAL,
             judge_role="regular",
             account_status="assigned",
             account_number=i,
             hashed_password=hp,
         ):
-            created["ext_r"] += 1
+            created["ext"] += 1
     for i in range(1, 21):
-        email = f"livesim_stu_r_{i:02d}@{EMAIL_DOMAIN}"
+        email = f"livesim_stu_{i:02d}@{EMAIL_DOMAIN}"
         if ensure_judge(
             db,
             email=email,
-            name=f"LiveSim Stu R{i:02d}",
+            name=f"LiveSim Stu {i:02d}",
             judge_type=JudgeType.STUDENT,
             judge_role="regular",
             account_status="assigned",
             account_number=i,
             hashed_password=hp,
         ):
-            created["stu_r"] += 1
-    for i in range(1, 11):
-        email = f"livesim_ext_b_{i:02d}@{EMAIL_DOMAIN}"
-        if ensure_judge(
-            db,
-            email=email,
-            name=f"LiveSim Ext B{i:02d}",
-            judge_type=JudgeType.EXTERNAL,
-            judge_role="backup",
-            account_status="assigned",
-            account_number=100 + i,
-            hashed_password=hp,
-        ):
-            created["ext_b"] += 1
-    for i in range(1, 11):
-        email = f"livesim_stu_b_{i:02d}@{EMAIL_DOMAIN}"
-        if ensure_judge(
-            db,
-            email=email,
-            name=f"LiveSim Stu B{i:02d}",
-            judge_type=JudgeType.STUDENT,
-            judge_role="backup",
-            account_status="assigned",
-            account_number=200 + i,
-            hashed_password=hp,
-        ):
-            created["stu_b"] += 1
+            created["stu"] += 1
     return created
 
 
@@ -254,6 +226,7 @@ def sync_event_settings(db) -> None:
         return
     row.confirmed_external = 30
     row.confirmed_student = 20
+    # All judges are regular; no backup distinction
 
 
 def main() -> None:
@@ -303,8 +276,7 @@ def main() -> None:
             jc = seed_judges(db, hp)
             print(
                 "Judges created (new rows only): "
-                f"ext regular {jc['ext_r']}, stu regular {jc['stu_r']}, "
-                f"ext backup {jc['ext_b']}, stu backup {jc['stu_b']}"
+                f"external {jc['ext']}, student {jc['stu']}"
             )
 
         if args.sync_event_settings:

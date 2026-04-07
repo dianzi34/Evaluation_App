@@ -185,6 +185,10 @@ def trigger_phase2(
         gaps_inserted = prd_alloc.build_gap_pool_from_deficits(db)
         reserved_n = prd_alloc.apply_reserved_fraction(db, es)
 
+    if already:
+        db.query(GapPool).filter(GapPool.status == "reserved").update(
+            {"status": "free"}, synchronize_session=False
+        )
     filled = prd_alloc.fill_free_gaps_loop(db, es)
     suggest = prd_alloc.suggest_degrade_external(es, total)
     db.commit()

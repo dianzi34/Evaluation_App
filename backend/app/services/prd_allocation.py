@@ -125,6 +125,10 @@ def phase1_assign_for_judge(db: Session, user: User, es: EventSetting) -> int:
                 is_confirmed=False,
             )
         )
+        db.query(GapPool).filter(
+            GapPool.poster_id == pid,
+            GapPool.slot_type == jt,
+        ).delete(synchronize_session=False)
         created += 1
     return created
 
