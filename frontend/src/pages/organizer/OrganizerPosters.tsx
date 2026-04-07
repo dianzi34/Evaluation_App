@@ -221,6 +221,7 @@ export const OrganizerPosters: React.FC = () => {
               <IonCard key={poster.id}>
                 <IonCardHeader>
                   <IonCardTitle className="hci-poster-title">{poster.title}</IonCardTitle>
+                  <p style={{ fontSize: 13, color: '#6b7280', margin: '2px 0 0' }}>Poster #{poster.id}</p>
                 </IonCardHeader>
                 <IonCardContent>
                   <p>

@@ -33,3 +33,4 @@ android
 .env.local
 .env.production
 
+.vercel

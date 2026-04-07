@@ -147,8 +147,9 @@ export const JudgeDashboard: React.FC = () => {
                       <IonCardTitle className="hci-poster-title">{poster.title}</IonCardTitle>
                     </IonCardHeader>
                     <IonCardContent>
-                      <p>Category: {poster.category}</p>
-                      <p>Student: {poster.student_name}</p>
+                      <p><strong>Poster ID:</strong> {poster.id}</p>
+                      <p><strong>Category:</strong> {poster.category}</p>
+                      <p><strong>Student Name:</strong> {poster.student_name}</p>
                       <div className="flex justify-center">
                         <IonButton
                           size="small"
@@ -177,8 +178,9 @@ export const JudgeDashboard: React.FC = () => {
                       <IonCardTitle className="hci-poster-title">{poster.title}</IonCardTitle>
                     </IonCardHeader>
                     <IonCardContent>
-                      <p>Category: {poster.category}</p>
-                      <p>Student: {poster.student_name}</p>
+                      <p><strong>Poster ID:</strong> {poster.id}</p>
+                      <p><strong>Category:</strong> {poster.category}</p>
+                      <p><strong>Student Name:</strong> {poster.student_name}</p>
                       <div className="flex justify-center">
                         <IonButton
                           size="small"
