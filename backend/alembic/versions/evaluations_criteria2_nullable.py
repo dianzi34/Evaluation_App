@@ -7,7 +7,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision = "eval_c2_null"
-down_revision = "m1n2o3p4q5r6"  # last known head - may need fix
+down_revision = "n1o2p3q4r5s6"
 depends_on = None
 
 
