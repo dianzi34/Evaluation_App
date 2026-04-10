@@ -255,6 +255,7 @@ def get_monitor_coverage(
             submitted_by_poster[int(pid)] = int(cnt)
 
     judge_ids_by_poster: dict[int, list[int]] = defaultdict(list)
+    submitted_pairs: set[tuple[int, int]] = set()
     if poster_id_set:
         for pid, jid in (
             db.query(Assignment.poster_id, Assignment.judge_id)
@@ -263,6 +264,15 @@ def get_monitor_coverage(
             .all()
         ):
             judge_ids_by_poster[int(pid)].append(int(jid))
+        for pid, jid in (
+            db.query(Evaluation.poster_id, Evaluation.judge_id)
+            .filter(
+                Evaluation.poster_id.in_(poster_id_set),
+                Evaluation.submitted_at.isnot(None),
+            )
+            .all()
+        ):
+            submitted_pairs.add((int(pid), int(jid)))
 
     judge_assign_totals: dict[int, int] = {}
     for jid, cnt in db.query(Assignment.judge_id, func.count(Assignment.id)).group_by(Assignment.judge_id).all():
@@ -278,6 +288,8 @@ def get_monitor_coverage(
     )
     judges_ordered = sorted(judges_orm, key=_monitor_judge_sort_key)
 
+    judge_display_map = _judge_display_id_map(judges_orm)
+
     posters_out: list[dict[str, Any]] = []
     complete_posters = 0
     for p in posters_orm:
@@ -290,6 +302,13 @@ def get_monitor_coverage(
         ej_t = int(p.external_slots) if p.external_slots is not None else 3
         sj_t = int(p.student_slots) if p.student_slots is not None else 2
         jids = sorted(set(judge_ids_by_poster.get(p.id, [])))
+        judge_slots = [
+            {
+                "display_id": judge_display_map.get(jid, f"J-{jid}"),
+                "submitted": (p.id, jid) in submitted_pairs,
+            }
+            for jid in jids
+        ]
         posters_out.append(
             {
                 "poster_id": p.id,
@@ -303,6 +322,7 @@ def get_monitor_coverage(
                 "assigned_judges": n_all,
                 "submitted_count": sub_n,
                 "assigned_judge_ids": jids,
+                "judge_slots": judge_slots,
             }
         )
 

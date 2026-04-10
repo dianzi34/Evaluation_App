@@ -1084,7 +1084,60 @@ export const OrganizerMonitor: FC = () => {
                 </div>
               </div>
 
-              <div style={{ padding: '10px 14px', background: 'var(--color-background-secondary)', borderRadius: 8, fontSize: 12, minHeight: 38 }}>
+              {/* Poster Scoring Track */}
+              <div style={{ marginTop: 10 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text-secondary)', marginBottom: 6 }}>
+                  Scoring Track
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 340, overflowY: 'auto' }}>
+                  {posterListOrdered.map((p) => {
+                    const slots = p.judge_slots ?? [];
+                    const empties = Math.max(0, TOTAL_TARGET - slots.length);
+                    return (
+                      <div key={p.poster_id} style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+                        <span style={{ fontSize: 10, color: 'var(--color-text-tertiary)', width: 22, textAlign: 'right', flexShrink: 0 }}>
+                          {p.poster_id}
+                        </span>
+                        {slots.map((s, i) => (
+                          <div
+                            key={i}
+                            style={{
+                              flex: 1,
+                              height: 18,
+                              borderRadius: 3,
+                              background: s.submitted ? '#16a34a' : '#dc2626',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontSize: 8,
+                              fontWeight: 700,
+                              color: '#fff',
+                              overflow: 'hidden',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {s.display_id}
+                          </div>
+                        ))}
+                        {Array.from({ length: empties }).map((_, i) => (
+                          <div
+                            key={`e-${i}`}
+                            style={{
+                              flex: 1,
+                              height: 18,
+                              borderRadius: 3,
+                              background: 'var(--color-background-secondary)',
+                              border: '1px solid var(--color-border)',
+                            }}
+                          />
+                        ))}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div style={{ padding: '10px 14px', background: 'var(--color-background-secondary)', borderRadius: 8, fontSize: 12, minHeight: 38, marginTop: 10 }}>
                 {detailPoster ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                     <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>

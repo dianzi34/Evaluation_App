@@ -19,6 +19,8 @@ export interface CoveragePosterDTO {
   submitted_count: number;
   /** Derived from organizer assignments endpoint. */
   assigned_judge_ids?: number[];
+  /** Per-judge scoring slots: display_id + submitted status. */
+  judge_slots?: { display_id: string; submitted: boolean }[];
 }
 
 export interface CoverageJudgeDTO {
