@@ -4,6 +4,7 @@ import { CheckinPage } from '../pages/auth/CheckinPage';
 import { QrLoginPage } from '../pages/auth/QrLoginPage';
 import { JudgeDashboard } from '../pages/judge/JudgeDashboard';
 import { JudgeEvaluation } from '../pages/judge/JudgeEvaluation';
+import { JudgeBpcEvaluation } from '../pages/judge/JudgeBpcEvaluation';
 import { JudgeReview } from '../pages/judge/JudgeReview';
 import { OrganizerDashboard } from '../pages/organizer/OrganizerDashboard';
 import { OrganizerPosters } from '../pages/organizer/OrganizerPosters';
@@ -32,6 +33,12 @@ export const AppRoutes = () => {
         exact
         path="/judge/evaluation/:posterId"
         component={JudgeEvaluation}
+        allowedRoles={['judge']}
+      />
+      <ProtectedRoute
+        exact
+        path="/judge/bpc-evaluation/:posterId"
+        component={JudgeBpcEvaluation}
         allowedRoles={['judge']}
       />
       <ProtectedRoute

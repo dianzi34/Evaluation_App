@@ -6,6 +6,7 @@ from app.models.poster_score import PosterScore
 from app.models.event_setting import EventSetting
 from app.models.gap_pool import GapPool
 from app.models.in_app_message import InAppMessage, MessageReceipt
+from app.models.bpc_evaluation import BpcEvaluation
 
 __all__ = [
     "User",
@@ -21,5 +22,6 @@ __all__ = [
     "GapPool",
     "InAppMessage",
     "MessageReceipt",
+    "BpcEvaluation",
 ]
 

@@ -132,6 +132,21 @@ export interface LeaderboardEntry {
   status: 'completed' | 'in_progress';
 }
 
+export interface BpcLeaderboardEntry {
+  rank: number;
+  poster_id: number;
+  title: string;
+  category: string;
+  student_name: string;
+  overall_score: number;
+  external_avg_score: number;
+  student_avg_score: number;
+  evaluation_count: number;
+  external_evaluation_count: number;
+  student_evaluation_count: number;
+  is_eligible: boolean;
+}
+
 export const organizerApi = {
   // Posters
   getPosters: async (search?: string, category?: string): Promise<Poster[]> => {
@@ -361,6 +376,13 @@ export const organizerApi = {
       params,
       responseType: 'blob',
     });
+    return response.data;
+  },
+
+  getBpcLeaderboard: async (category?: string): Promise<BpcLeaderboardEntry[]> => {
+    const params: Record<string, string> = {};
+    if (category) params.category = category;
+    const response = await apiClient.get<BpcLeaderboardEntry[]>('/organizer/bpc-leaderboard', { params });
     return response.data;
   },
 };

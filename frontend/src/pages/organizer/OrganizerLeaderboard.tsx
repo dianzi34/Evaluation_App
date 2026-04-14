@@ -21,7 +21,7 @@ import { useQuery } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { useState } from 'react';
 import { useHistory } from 'react-router-dom';
-import { organizerApi, type LeaderboardTrackParam } from '../../api/organizer';
+import { organizerApi, type LeaderboardTrackParam, type BpcLeaderboardEntry } from '../../api/organizer';
 import { BackButton } from '../../components/navigation/BackButton';
 import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 
@@ -36,15 +36,16 @@ const CATEGORIES = [
   'Other',
 ];
 
-const TRACKS: { value: LeaderboardTrackParam; label: string }[] = [
-  { value: 'research', label: 'Research' },
-  { value: 'discovery_seeds', label: 'Discovery & Seeds' },
-];
+
+type ActiveTab = 'research' | 'discovery_seeds' | 'bpc';
 
 export const OrganizerLeaderboard: React.FC = () => {
   const history = useHistory();
-  const [trackFilter, setTrackFilter] = useState<LeaderboardTrackParam>('research');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('research');
   const [categoryFilter, setCategoryFilter] = useState<string>('');
+
+  const trackFilter: LeaderboardTrackParam | null =
+    activeTab === 'bpc' ? null : activeTab;
 
   const { data: evalWindow, isLoading: evalWindowLoading } = useQuery({
     queryKey: ['evaluationWindow'],
@@ -61,16 +62,34 @@ export const OrganizerLeaderboard: React.FC = () => {
     error: leaderboardErr,
   } = useQuery({
     queryKey: ['leaderboard', trackFilter, categoryFilter],
-    queryFn: () => organizerApi.getLeaderboard(trackFilter, categoryFilter || undefined),
-    enabled: leaderboardUnlocked === true,
+    queryFn: () => organizerApi.getLeaderboard(trackFilter!, categoryFilter || undefined),
+    enabled: leaderboardUnlocked === true && trackFilter !== null,
     retry: false,
   });
 
-  const loading = evalWindowLoading || (leaderboardUnlocked && leaderboardLoading);
+  const {
+    data: bpcLeaderboard,
+    isLoading: bpcLoading,
+    isError: bpcError,
+    error: bpcErr,
+  } = useQuery({
+    queryKey: ['bpc-leaderboard', categoryFilter],
+    queryFn: () => organizerApi.getBpcLeaderboard(categoryFilter || undefined),
+    enabled: leaderboardUnlocked === true && activeTab === 'bpc',
+    retry: false,
+  });
+
+  const isBpc = activeTab === 'bpc';
+  const activeLeaderboard: (typeof leaderboard | BpcLeaderboardEntry[]) = isBpc ? bpcLeaderboard : leaderboard;
+  const activeLoading = isBpc ? bpcLoading : leaderboardLoading;
+  const activeError = isBpc ? bpcError : leaderboardError;
+  const activeErr = isBpc ? bpcErr : leaderboardErr;
+
+  const loading = evalWindowLoading || (leaderboardUnlocked && activeLoading);
 
   const errorDetail =
-    leaderboardError && isAxiosError(leaderboardErr)
-      ? (leaderboardErr.response?.data as { detail?: string } | undefined)?.detail
+    activeError && isAxiosError(activeErr)
+      ? (activeErr.response?.data as { detail?: string } | undefined)?.detail
       : undefined;
 
   const getRankIcon = (rank: number) => {
@@ -106,19 +125,22 @@ export const OrganizerLeaderboard: React.FC = () => {
 
         {leaderboardUnlocked && (
           <>
-            <IonItem>
-              <IonLabel>Award track</IonLabel>
-              <IonSelect
-                value={trackFilter}
-                onIonChange={(e) => setTrackFilter(e.detail.value as LeaderboardTrackParam)}
-              >
-                {TRACKS.map((t) => (
-                  <IonSelectOption key={t.value} value={t.value}>
-                    {t.label}
-                  </IonSelectOption>
-                ))}
-              </IonSelect>
-            </IonItem>
+            <div className="flex gap-2 ion-margin-bottom ion-margin-top" style={{ overflowX: 'auto' }}>
+              {([
+                { key: 'research', label: 'Research' },
+                { key: 'discovery_seeds', label: 'Discovery & Seeds' },
+                { key: 'bpc', label: 'BPC Award' },
+              ] as { key: ActiveTab; label: string }[]).map((t) => (
+                <IonButton
+                  key={t.key}
+                  size="small"
+                  fill={activeTab === t.key ? 'solid' : 'outline'}
+                  onClick={() => setActiveTab(t.key)}
+                >
+                  {t.label}
+                </IonButton>
+              ))}
+            </div>
 
             <IonItem>
               <IonLabel>Filter by Category</IonLabel>
@@ -141,7 +163,7 @@ export const OrganizerLeaderboard: React.FC = () => {
         {/* Leaderboard List */}
         {loading ? (
           <p>Loading...</p>
-        ) : leaderboardError ? (
+        ) : activeError ? (
           <IonCard>
             <IonCardContent>
               <IonText color="danger" className="ion-text-center">
@@ -149,9 +171,9 @@ export const OrganizerLeaderboard: React.FC = () => {
               </IonText>
             </IonCardContent>
           </IonCard>
-        ) : leaderboardUnlocked && leaderboard && leaderboard.length > 0 ? (
+        ) : leaderboardUnlocked && activeLeaderboard && activeLeaderboard.length > 0 ? (
           <IonList>
-            {leaderboard.map((entry) => (
+            {activeLeaderboard.map((entry) => (
               <IonCard key={entry.poster_id}>
                 <IonCardHeader>
                   <div className="flex items-start justify-between gap-2">

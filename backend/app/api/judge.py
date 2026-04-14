@@ -9,6 +9,7 @@ from app.models.user import User
 from app.models.poster import LeaderboardTrack, Poster
 from app.models.evaluation import Evaluation
 from app.models.assignment import Assignment
+from app.models.bpc_evaluation import BpcEvaluation
 from app.models.event_setting import EventSetting
 from app.models.in_app_message import InAppMessage, MessageReceipt
 from app.schemas.poster import Poster as PosterSchema
@@ -18,6 +19,11 @@ from app.schemas.evaluation import (
     EvaluationCreate,
     EvaluationGetResponse,
     EvaluationSubmitResponse,
+)
+from app.schemas.bpc_evaluation import (
+    BpcEvaluation as BpcEvaluationSchema,
+    BpcEvaluationCreate,
+    BpcEvaluationGetResponse,
 )
 from pydantic import BaseModel
 
@@ -423,3 +429,136 @@ def submit_evaluation(
         **base.model_dump(),
         gap_assigned_poster_id=gap_assigned_poster_id,
     )
+
+
+# ──────────────────────────────────────────
+# BPC Award evaluation endpoints
+# ──────────────────────────────────────────
+
+def _validate_bpc_criteria(v: int, name: str) -> int:
+    if not 0 <= v <= 3:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"{name} must be between 0 and 3",
+        )
+    return v
+
+
+@router.get("/bpc-evaluations/{poster_id}", response_model=BpcEvaluationGetResponse)
+def get_bpc_evaluation(
+    poster_id: int,
+    current_user: User = Depends(get_current_judge),
+    db: Session = Depends(get_db),
+):
+    assignment = (
+        db.query(Assignment)
+        .filter(Assignment.poster_id == poster_id, Assignment.judge_id == current_user.id)
+        .first()
+    )
+    if not assignment:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Poster not assigned to this judge")
+    ev = (
+        db.query(BpcEvaluation)
+        .filter(BpcEvaluation.poster_id == poster_id, BpcEvaluation.judge_id == current_user.id)
+        .first()
+    )
+    ev_out = BpcEvaluationSchema.model_validate(ev, from_attributes=True) if ev else None
+    return BpcEvaluationGetResponse(evaluation=ev_out)
+
+
+@router.post("/bpc-evaluations/{poster_id}/draft")
+def save_bpc_draft(
+    poster_id: int,
+    data: BpcEvaluationCreate,
+    current_user: User = Depends(get_current_judge),
+    db: Session = Depends(get_db),
+):
+    if not _is_evaluation_open(db):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Scoring window is closed")
+    assignment = (
+        db.query(Assignment)
+        .filter(Assignment.poster_id == poster_id, Assignment.judge_id == current_user.id)
+        .first()
+    )
+    if not assignment:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Poster not assigned to this judge")
+
+    existing = (
+        db.query(BpcEvaluation)
+        .filter(BpcEvaluation.poster_id == poster_id, BpcEvaluation.judge_id == current_user.id)
+        .first()
+    )
+    if existing:
+        existing.criteria1 = data.criteria1
+        existing.criteria2 = data.criteria2
+        existing.criteria3 = data.criteria3
+        existing.criteria4 = data.criteria4
+        existing.updated_at = _utcnow()
+    else:
+        db.add(BpcEvaluation(
+            poster_id=poster_id,
+            judge_id=current_user.id,
+            criteria1=data.criteria1,
+            criteria2=data.criteria2,
+            criteria3=data.criteria3,
+            criteria4=data.criteria4,
+            submission_version=0,
+        ))
+    db.commit()
+    return {"message": "BPC draft saved"}
+
+
+@router.post("/bpc-evaluations/{poster_id}/submit", response_model=BpcEvaluationSchema)
+def submit_bpc_evaluation(
+    poster_id: int,
+    data: BpcEvaluationCreate,
+    current_user: User = Depends(get_current_judge),
+    db: Session = Depends(get_db),
+):
+    if not _is_evaluation_open(db):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Scoring window is closed")
+    assignment = (
+        db.query(Assignment)
+        .filter(Assignment.poster_id == poster_id, Assignment.judge_id == current_user.id)
+        .first()
+    )
+    if not assignment:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Poster not assigned to this judge")
+
+    ev = (
+        db.query(BpcEvaluation)
+        .filter(BpcEvaluation.poster_id == poster_id, BpcEvaluation.judge_id == current_user.id)
+        .first()
+    )
+    now = _utcnow()
+    if ev:
+        is_first = ev.first_submitted_at is None
+        ev.criteria1 = data.criteria1
+        ev.criteria2 = data.criteria2
+        ev.criteria3 = data.criteria3
+        ev.criteria4 = data.criteria4
+        ev.submitted_at = now
+        ev.last_submitted_at = now
+        ev.updated_at = now
+        if is_first:
+            ev.first_submitted_at = now
+            ev.submission_version = 1
+        else:
+            ev.submission_version = (ev.submission_version or 0) + 1
+    else:
+        ev = BpcEvaluation(
+            poster_id=poster_id,
+            judge_id=current_user.id,
+            criteria1=data.criteria1,
+            criteria2=data.criteria2,
+            criteria3=data.criteria3,
+            criteria4=data.criteria4,
+            submitted_at=now,
+            first_submitted_at=now,
+            last_submitted_at=now,
+            submission_version=1,
+        )
+        db.add(ev)
+    db.commit()
+    db.refresh(ev)
+    return BpcEvaluationSchema.model_validate(ev, from_attributes=True)

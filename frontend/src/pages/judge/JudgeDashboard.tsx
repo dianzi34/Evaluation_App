@@ -150,13 +150,22 @@ export const JudgeDashboard: React.FC = () => {
                       <p><strong>Poster ID:</strong> {poster.id}</p>
                       <p><strong>Category:</strong> {poster.category}</p>
                       <p><strong>Student Name:</strong> {poster.student_name}</p>
-                      <div className="flex justify-center">
+                      <div className="flex flex-col gap-2 ion-margin-top">
                         <IonButton
+                          expand="block"
                           size="small"
-                          className="uppercase"
+                          fill="outline"
                           onClick={() => history.push(`/judge/evaluation/${poster.id}`)}
                         >
-                          Evaluate
+                          Research / Discovery
+                        </IonButton>
+                        <IonButton
+                          expand="block"
+                          size="small"
+                          fill="outline"
+                          onClick={() => history.push(`/judge/bpc-evaluation/${poster.id}`)}
+                        >
+                          BPC Award
                         </IonButton>
                       </div>
                     </IonCardContent>
@@ -181,13 +190,22 @@ export const JudgeDashboard: React.FC = () => {
                       <p><strong>Poster ID:</strong> {poster.id}</p>
                       <p><strong>Category:</strong> {poster.category}</p>
                       <p><strong>Student Name:</strong> {poster.student_name}</p>
-                      <div className="flex justify-center">
+                      <div className="flex flex-col gap-2 ion-margin-top">
                         <IonButton
+                          expand="block"
                           size="small"
-                          className="uppercase"
+                          fill="outline"
                           onClick={() => history.push(`/judge/evaluation/${poster.id}`)}
                         >
-                          Update
+                          Update Research / Discovery
+                        </IonButton>
+                        <IonButton
+                          expand="block"
+                          size="small"
+                          fill="outline"
+                          onClick={() => history.push(`/judge/bpc-evaluation/${poster.id}`)}
+                        >
+                          Update BPC Award
                         </IonButton>
                       </div>
                     </IonCardContent>

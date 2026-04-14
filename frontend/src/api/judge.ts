@@ -49,6 +49,31 @@ export interface EvaluationRequest {
   comments?: string;
 }
 
+export interface BpcEvaluation {
+  id: number;
+  poster_id: number;
+  judge_id: number;
+  criteria1: number;
+  criteria2: number;
+  criteria3: number;
+  criteria4: number;
+  submitted_at: string | null;
+  submission_version?: number;
+  created_at: string;
+  updated_at: string | null;
+}
+
+export interface BpcEvaluationRequest {
+  criteria1: number;
+  criteria2: number;
+  criteria3: number;
+  criteria4: number;
+}
+
+export interface BpcEvaluationDetailResponse {
+  evaluation: BpcEvaluation | null;
+}
+
 export interface JudgeMe {
   id: number;
   email: string;
@@ -112,6 +137,20 @@ export const judgeApi = {
       `/judge/evaluations/${posterId}/submit`,
       evaluation
     );
+    return response.data;
+  },
+
+  getBpcEvaluation: async (posterId: number): Promise<BpcEvaluationDetailResponse> => {
+    const response = await apiClient.get<BpcEvaluationDetailResponse>(`/judge/bpc-evaluations/${posterId}`);
+    return response.data;
+  },
+
+  saveBpcDraft: async (posterId: number, data: BpcEvaluationRequest): Promise<void> => {
+    await apiClient.post(`/judge/bpc-evaluations/${posterId}/draft`, data);
+  },
+
+  submitBpcEvaluation: async (posterId: number, data: BpcEvaluationRequest): Promise<BpcEvaluation> => {
+    const response = await apiClient.post<BpcEvaluation>(`/judge/bpc-evaluations/${posterId}/submit`, data);
     return response.data;
   },
 };

@@ -11,6 +11,7 @@ from app.models.poster import Poster
 from app.models.user import User
 from app.schemas.organizer import ProgressItem, LeaderboardItem
 from app.services.leaderboard import assert_leaderboard_release_allowed, build_leaderboard_items
+from app.services.bpc_leaderboard import BpcLeaderboardItem, build_bpc_leaderboard
 
 router = APIRouter()
 
@@ -76,3 +77,35 @@ def get_leaderboard(
     except ValueError as e:
         raise HTTPException(status_code=403, detail=str(e)) from e
     return build_leaderboard_items(db, track, category)
+
+
+
+@router.get("/bpc-leaderboard")
+def get_bpc_leaderboard(
+    category: str | None = Query(None, description="Filter by poster category"),
+    current_user: User = Depends(get_current_organizer),
+    db: Session = Depends(get_db),
+):
+    """BPC Award leaderboard: all posters, 4 criteria (0-3), 70% external + 30% student."""
+    try:
+        assert_leaderboard_release_allowed(db)
+    except ValueError as e:
+        raise HTTPException(status_code=403, detail=str(e)) from e
+    items = build_bpc_leaderboard(db, category)
+    return [
+        {
+            "rank": item.rank,
+            "poster_id": item.poster_id,
+            "title": item.title,
+            "category": item.category,
+            "student_name": item.student_name,
+            "overall_score": item.overall_score,
+            "external_avg_score": item.external_avg_score,
+            "student_avg_score": item.student_avg_score,
+            "evaluation_count": item.evaluation_count,
+            "external_evaluation_count": item.external_evaluation_count,
+            "student_evaluation_count": item.student_evaluation_count,
+            "is_eligible": item.is_eligible,
+        }
+        for item in items
+    ]
