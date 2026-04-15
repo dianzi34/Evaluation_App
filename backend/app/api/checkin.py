@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from app.core.database import get_db
@@ -22,29 +22,20 @@ router = APIRouter()
 class CheckinRequest(BaseModel):
     name: str
     phone: str
-    judge_type: str
     personal_email: str | None = None
-
-    @field_validator("judge_type")
-    @classmethod
-    def validate_judge_type(cls, v: str) -> str:
-        if v not in ("external", "student"):
-            raise ValueError("judge_type must be 'external' or 'student'")
-        return v
 
 
 @router.post("/checkin")
 def checkin(request: CheckinRequest, db: Session = Depends(get_db)):
-    """公开签到：只从「池」领号（externalJudgeXX / studentJudgeXX），与是否应急无关。
+    """公开签到：从评委池领号（judgeXX@showcase.local），无需选择类型。
 
-    槽位与算分都按 judge_type（external / student）分桶；应急与晚到共用同一池，池不够应加 seed，
-    而非在本接口混用 backup 账号。无池号时由管理员扩 seed 或手动建评委 + 手动分配。
+    无池号时由管理员扩 seed 或手动建评委 + 手动分配。
     """
     user = (
         db.query(User)
         .filter(
             User.account_status == "available",
-            User.judge_type == request.judge_type,
+            User.judge_type == "external",
             or_(User.judge_role == "regular", User.judge_role.is_(None)),
         )
         .order_by(User.account_number.asc().nulls_last(), User.id.asc())
@@ -54,7 +45,7 @@ def checkin(request: CheckinRequest, db: Session = Depends(get_db)):
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"{request.judge_type} 类型账号池已耗尽，请联系工作人员",
+            detail="评委账号池已耗尽，请联系工作人员",
         )
 
     user.account_status = "assigned"
@@ -76,8 +67,7 @@ def checkin(request: CheckinRequest, db: Session = Depends(get_db)):
         db.refresh(es)
 
     total_posters = db.query(Poster).count()
-    if es.initial_tasks_external is None or es.initial_tasks_student is None:
-        sync_computed_activity_fields(es, total_posters)
+    sync_computed_activity_fields(es, total_posters)
 
     if es is not None:
         phase1_assign_for_judge(db, user, es)

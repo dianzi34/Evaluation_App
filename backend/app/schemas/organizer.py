@@ -25,11 +25,7 @@ class LeaderboardItem(BaseModel):
     category: str
     student_name: str
     overall_score: float
-    external_avg_score: float
-    student_avg_score: float
     evaluation_count: int
-    external_evaluation_count: int
-    student_evaluation_count: int
     is_eligible: bool
     status: Literal["completed", "in_progress"]
 
@@ -66,11 +62,8 @@ class AssignmentPhaseResponse(BaseModel):
     suggest_trigger_phase2: bool = False
     suggest_reason: str = ""
     checked_in_external: int = 0
-    checked_in_student: int = 0
     confirmed_external: int = 0
-    confirmed_student: int = 0
     rate_external: float = 0.0
-    rate_student: float = 0.0
     arrival_threshold: float = 0.8
 
 

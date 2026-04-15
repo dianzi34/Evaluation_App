@@ -102,11 +102,7 @@ def export_leaderboard_csv(
             "category",
             "student_name",
             "overall_score",
-            "external_avg_score",
-            "student_avg_score",
             "evaluation_count",
-            "external_evaluation_count",
-            "student_evaluation_count",
             "is_eligible",
             "status",
         ]
@@ -121,11 +117,7 @@ def export_leaderboard_csv(
                 row.category,
                 row.student_name,
                 row.overall_score,
-                row.external_avg_score,
-                row.student_avg_score,
                 row.evaluation_count,
-                row.external_evaluation_count,
-                row.student_evaluation_count,
                 row.is_eligible,
                 row.status,
             ]

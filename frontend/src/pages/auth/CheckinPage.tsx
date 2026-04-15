@@ -6,8 +6,6 @@ import {
   IonItem,
   IonLabel,
   IonPage,
-  IonSelect,
-  IonSelectOption,
   IonSpinner,
   IonText,
   IonHeader,
@@ -22,7 +20,6 @@ export const CheckinPage: React.FC = () => {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [personalEmail, setPersonalEmail] = useState('');
-  const [judgeType, setJudgeType] = useState<'external' | 'student'>('external');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<CheckinResponse | null>(null);
@@ -42,7 +39,6 @@ export const CheckinPage: React.FC = () => {
       const data = await authApi.checkin({
         name: name.trim(),
         phone: phone.trim(),
-        judge_type: judgeType,
         personal_email: personalEmail.trim() || undefined,
       });
       setResult(data);
@@ -102,7 +98,6 @@ export const CheckinPage: React.FC = () => {
                   setName('');
                   setPhone('');
                   setPersonalEmail('');
-                  setJudgeType('external');
                   setError('');
                 }}
               >
@@ -153,17 +148,6 @@ export const CheckinPage: React.FC = () => {
               type="email"
               clearInput
             />
-          </IonItem>
-          <IonItem>
-            <IonLabel position="stacked">Judge Type</IonLabel>
-            <IonSelect
-              value={judgeType}
-              onIonChange={(e) => setJudgeType(e.detail.value)}
-              interface="popover"
-            >
-              <IonSelectOption value="external">External Judge</IonSelectOption>
-              <IonSelectOption value="student">Student Judge</IonSelectOption>
-            </IonSelect>
           </IonItem>
 
           {error && (

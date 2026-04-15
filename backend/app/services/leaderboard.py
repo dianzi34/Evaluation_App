@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.models.evaluation import Evaluation
 from app.models.event_setting import EventSetting
 from app.models.poster import LeaderboardTrack, Poster
-from app.models.user import User, JudgeType
+from app.models.user import User
 from app.schemas.organizer import LeaderboardItem
 
 # Shown to organizers when GET /leaderboard is blocked (scoring still open).
@@ -24,10 +24,6 @@ def assert_leaderboard_release_allowed(db: Session) -> None:
     es = db.query(EventSetting).filter(EventSetting.id == 1).first()
     if es is None or es.evaluation_open:
         raise ValueError(LEADERBOARD_LOCKED_MESSAGE)
-
-# Poster total: both award tracks use 70% external pool + 30% student pool.
-_EXT_POOL_WEIGHT = 0.7
-_STU_POOL_WEIGHT = 0.3
 
 
 def _per_judge_weighted_score(
@@ -53,8 +49,7 @@ def build_leaderboard_items(
     track_enum = LeaderboardTrack(track)
 
     es = db.query(EventSetting).filter(EventSetting.id == 1).first()
-    min_e = int(es.min_external_per_poster) if es is not None else 2
-    min_s = int(es.min_student_per_poster) if es is not None else 2
+    min_judges = int(es.min_external_per_poster) if es is not None else 2
 
     poster_query = db.query(Poster).filter(Poster.leaderboard_track == track_enum)
     if category is not None:
@@ -65,40 +60,22 @@ def build_leaderboard_items(
     for poster in posters:
         submitted_evals = (
             db.query(Evaluation)
-            .join(User, Evaluation.judge_id == User.id)
             .filter(
                 Evaluation.poster_id == poster.id,
                 Evaluation.submitted_at.isnot(None),
             )
-            .options(joinedload(Evaluation.judge))
             .all()
         )
 
-        external_scores: List[float] = []
-        student_scores: List[float] = []
+        scores: List[float] = []
 
         for ev in submitted_evals:
             if track == "research" and ev.criteria2 is None:
                 continue
-            weighted = _per_judge_weighted_score(
-                ev.criteria1, ev.criteria2, ev.criteria3, track
-            )
-            judge_type = ev.judge.judge_type
-            if judge_type == JudgeType.EXTERNAL:
-                external_scores.append(weighted)
-            elif judge_type == JudgeType.STUDENT:
-                student_scores.append(weighted)
+            scores.append(_per_judge_weighted_score(ev.criteria1, ev.criteria2, ev.criteria3, track))
 
-        external_avg = sum(external_scores) / len(external_scores) if external_scores else 0.0
-        student_avg = sum(student_scores) / len(student_scores) if student_scores else 0.0
-        overall_score = (
-            external_avg * _EXT_POOL_WEIGHT + student_avg * _STU_POOL_WEIGHT
-        )
-
-        eval_count = len(submitted_evals)
-        external_eval_count = len(external_scores)
-        student_eval_count = len(student_scores)
-        is_eligible = external_eval_count >= min_e and student_eval_count >= min_s
+        avg_score = sum(scores) / len(scores) if scores else 0.0
+        is_eligible = len(scores) >= min_judges
         eval_status: Literal["completed", "in_progress"] = (
             "completed" if is_eligible else "in_progress"
         )
@@ -112,12 +89,8 @@ def build_leaderboard_items(
                 if hasattr(poster.category, "value")
                 else str(poster.category),
                 student_name=poster.student_name,
-                overall_score=round(overall_score, 4),
-                external_avg_score=round(external_avg, 4),
-                student_avg_score=round(student_avg, 4),
-                evaluation_count=eval_count,
-                external_evaluation_count=external_eval_count,
-                student_evaluation_count=student_eval_count,
+                overall_score=round(avg_score, 4),
+                evaluation_count=len(submitted_evals),
                 is_eligible=is_eligible,
                 status=eval_status,
             )

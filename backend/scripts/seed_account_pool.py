@@ -1,14 +1,11 @@
 #!/usr/bin/env python3
 """
-Seed 60 pool accounts for on-site check-in:
-  - 35 external: externalJudge01@showcase.local ~ externalJudge35@showcase.local
-  - 25 student:  studentJudge01@showcase.local  ~ studentJudge25@showcase.local
+Seed 50 judge pool accounts for on-site check-in:
+  judge01@showcase.local ~ judge50@showcase.local
 
 All accounts: judge_role="regular", account_status="available", token_version=0
 Password: 1234 (bcrypt)
 Idempotent: skips existing emails.
-
-Monitor uses the same ``EJP*`` / ``SJP*`` display labels as ``@livesim.local`` seed judges; use ``seed_live_scale_demo.py`` when you need many posters + assigned judges for load testing.
 """
 import sys
 from pathlib import Path
@@ -33,24 +30,14 @@ def seed_pool():
     created = 0
     skipped = 0
 
-    accounts = (
-        [
-            {
-                "email": f"externalJudge{i:02d}@showcase.local",
-                "name": f"External Judge {i:02d}",
-                "judge_type": "external",
-            }
-            for i in range(1, 36)
-        ]
-        + [
-            {
-                "email": f"studentJudge{i:02d}@showcase.local",
-                "name": f"Student Judge {i:02d}",
-                "judge_type": "student",
-            }
-            for i in range(1, 26)
-        ]
-    )
+    accounts = [
+        {
+            "email": f"judge{i:02d}@showcase.local",
+            "name": f"Judge {i:02d}",
+            "judge_type": "external",
+        }
+        for i in range(1, 51)
+    ]
 
     try:
         for acc in accounts:
@@ -76,8 +63,7 @@ def seed_pool():
 
         db.commit()
         print(f"Pool accounts — Created: {created} / Skipped: {skipped}")
-        print(f"  external (01-35): {sum(1 for a in accounts if a['judge_type'] == 'external')} total")
-        print(f"  student  (01-25): {sum(1 for a in accounts if a['judge_type'] == 'student')} total")
+        print(f"  judges (01-50): {len(accounts)} total")
     except Exception as e:
         db.rollback()
         print(f"Error: {e}")

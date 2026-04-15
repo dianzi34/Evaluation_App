@@ -1,7 +1,7 @@
 """BPC Award leaderboard computation.
 
-Scoring: per-judge = avg(C1, C2, C3, C4) / 3 * 3  (simple avg, already 0-3 scale)
-Overall: external_avg * 70% + student_avg * 30%.
+Scoring: per-judge = avg(C1, C2, C3, C4) (simple avg, 0-3 scale)
+Overall: avg of all submitted judge scores (100% weight, no pool split).
 All posters participate regardless of leaderboard_track.
 """
 
@@ -14,11 +14,6 @@ from sqlalchemy.orm import Session
 from app.models.bpc_evaluation import BpcEvaluation
 from app.models.event_setting import EventSetting
 from app.models.poster import Poster
-from app.models.user import JudgeType, User
-from app.schemas.bpc_evaluation import BpcEvaluation as BpcEvaluationSchema
-
-_EXT_WEIGHT = 0.7
-_STU_WEIGHT = 0.3
 
 
 class BpcLeaderboardItem:
@@ -30,11 +25,7 @@ class BpcLeaderboardItem:
         category: str,
         student_name: str,
         overall_score: float,
-        external_avg_score: float,
-        student_avg_score: float,
         evaluation_count: int,
-        external_evaluation_count: int,
-        student_evaluation_count: int,
         is_eligible: bool,
     ):
         self.rank = rank
@@ -43,11 +34,7 @@ class BpcLeaderboardItem:
         self.category = category
         self.student_name = student_name
         self.overall_score = overall_score
-        self.external_avg_score = external_avg_score
-        self.student_avg_score = student_avg_score
         self.evaluation_count = evaluation_count
-        self.external_evaluation_count = external_evaluation_count
-        self.student_evaluation_count = student_evaluation_count
         self.is_eligible = is_eligible
 
 
@@ -57,16 +44,12 @@ def _per_judge_score(ev: BpcEvaluation) -> float:
 
 def build_bpc_leaderboard(db: Session, category: str | None = None) -> List[BpcLeaderboardItem]:
     es = db.query(EventSetting).filter(EventSetting.id == 1).first()
-    min_e = int(es.min_external_per_poster) if es is not None else 2
-    min_s = int(es.min_student_per_poster) if es is not None else 2
+    min_judges = int(es.min_external_per_poster) if es is not None else 2
 
     poster_query = db.query(Poster)
     if category is not None:
         poster_query = poster_query.filter(Poster.category == category)
     posters = poster_query.all()
-
-    # Pre-load all judges to avoid N+1 queries
-    all_judges: dict[int, User] = {j.id: j for j in db.query(User).filter(User.judge_type.isnot(None)).all()}
 
     items: List[BpcLeaderboardItem] = []
     for poster in posters:
@@ -79,22 +62,9 @@ def build_bpc_leaderboard(db: Session, category: str | None = None) -> List[BpcL
             .all()
         )
 
-        external_scores: List[float] = []
-        student_scores: List[float] = []
-
-        for ev in submitted_evals:
-            score = _per_judge_score(ev)
-            judge = all_judges.get(ev.judge_id)
-            if judge and judge.judge_type == JudgeType.EXTERNAL:
-                external_scores.append(score)
-            elif judge and judge.judge_type == JudgeType.STUDENT:
-                student_scores.append(score)
-
-        external_avg = sum(external_scores) / len(external_scores) if external_scores else 0.0
-        student_avg = sum(student_scores) / len(student_scores) if student_scores else 0.0
-        overall = external_avg * _EXT_WEIGHT + student_avg * _STU_WEIGHT
-
-        is_eligible = len(external_scores) >= min_e and len(student_scores) >= min_s
+        scores = [_per_judge_score(ev) for ev in submitted_evals]
+        avg_score = sum(scores) / len(scores) if scores else 0.0
+        is_eligible = len(scores) >= min_judges
 
         items.append(
             BpcLeaderboardItem(
@@ -103,12 +73,8 @@ def build_bpc_leaderboard(db: Session, category: str | None = None) -> List[BpcL
                 title=poster.title,
                 category=poster.category.value if hasattr(poster.category, "value") else str(poster.category),
                 student_name=poster.student_name,
-                overall_score=round(overall, 4),
-                external_avg_score=round(external_avg, 4),
-                student_avg_score=round(student_avg, 4),
+                overall_score=round(avg_score, 4),
                 evaluation_count=len(submitted_evals),
-                external_evaluation_count=len(external_scores),
-                student_evaluation_count=len(student_scores),
                 is_eligible=is_eligible,
             )
         )

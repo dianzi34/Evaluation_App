@@ -16,6 +16,7 @@ from app.api.dependencies import get_current_organizer
 from app.api.organizer.common import get_or_create_event_setting
 from app.core.database import get_db
 from app.models.assignment import Assignment
+from app.models.bpc_evaluation import BpcEvaluation
 from app.models.evaluation import Evaluation
 from app.models.poster import Poster
 from app.models.user import JudgeType, User, UserRole
@@ -25,93 +26,46 @@ router = APIRouter()
 
 MonitorStatus = Literal["not_arrived", "assigned", "slow"]
 
-# LiveSim seed: ext backup account_number = 100 + i → 101..110; stu backup = 200 + i → 201..210
-_BACKUP_EXT_MIN = 101
-_BACKUP_STU_MIN = 201
+# Backup account_number range (100+)
+_BACKUP_MIN = 101
 
 
 def _email_lower(email: str | None) -> str:
     return (email or "").strip().lower()
 
 
-def _is_gmail_judge(email: str | None) -> bool:
-    return _email_lower(email).endswith("@gmail.com")
-
-
 def _is_local_seed_judge(email: str | None) -> bool:
-    """On-site pool (``@showcase.local``) and scale demo (``@livesim.local``) — same Monitor bucket (``*-P*``)."""
     e = _email_lower(email)
     return e.endswith("@showcase.local") or e.endswith("@livesim.local")
 
 
 def _judge_display_id(j: User) -> str:
-    """UI label: Gmail ``EJ-N`` / ``SJ-N``; local seed (showcase + livesim) ``EJ-PN`` / ``EJ-PBN`` (same rules)."""
+    """UI label: Gmail ``J-N``; local seed ``J-PN`` / ``J-PBN``; others ``J-{id}``."""
     em = _email_lower(j.email)
-    if j.judge_type == JudgeType.EXTERNAL:
-        if _is_gmail_judge(j.email):
-            m = re.search(r"external[jJ]udge(\d+)@", em)
-            if m:
-                return f"EJ-{int(m.group(1))}"
-            if j.account_number is not None and j.account_number < _BACKUP_EXT_MIN:
-                return f"EJ-{j.account_number}"
-            return f"J-{j.id}"
-        if _is_local_seed_judge(j.email):
-            an = j.account_number
-            if an is not None and an >= _BACKUP_EXT_MIN:
-                return f"EJ-PB{an - 100}"
-            if an is not None:
-                return f"EJ-P{an}"
-            m = re.search(r"livesim_ext_r_(\d+)@", em)
-            if m:
-                return f"EJ-P{int(m.group(1))}"
-            m = re.search(r"livesim_ext_b_(\d+)@", em)
-            if m:
-                return f"EJ-PB{int(m.group(1))}"
-            m = re.search(r"external[jJ]udge(\d+)@", em)
-            if m:
-                return f"EJ-P{int(m.group(1))}"
-            return f"J-{j.id}"
-        an = j.account_number
-        if an is not None:
-            if an >= _BACKUP_EXT_MIN:
-                return f"EJ-B{an - 100}"
-            return f"EJ-{an}"
+    if em.endswith("@gmail.com"):
+        m = re.search(r"(?:external|student)?[jJ]udge(\d+)@", em)
+        if m:
+            return f"J-{int(m.group(1))}"
+        if j.account_number is not None and j.account_number < _BACKUP_MIN:
+            return f"J-{j.account_number}"
         return f"J-{j.id}"
-    if j.judge_type == JudgeType.STUDENT:
-        if _is_gmail_judge(j.email):
-            m = re.search(r"student[jJ]udge(\d+)@", em)
-            if m:
-                return f"SJ-{int(m.group(1))}"
-            if j.account_number is not None and j.account_number < _BACKUP_STU_MIN:
-                return f"SJ-{j.account_number}"
-            return f"J-{j.id}"
-        if _is_local_seed_judge(j.email):
-            an = j.account_number
-            if an is not None and an >= _BACKUP_STU_MIN:
-                return f"SJ-PB{an - 200}"
-            if an is not None:
-                return f"SJ-P{an}"
-            m = re.search(r"livesim_stu_r_(\d+)@", em)
-            if m:
-                return f"SJ-P{int(m.group(1))}"
-            m = re.search(r"livesim_stu_b_(\d+)@", em)
-            if m:
-                return f"SJ-PB{int(m.group(1))}"
-            m = re.search(r"student[jJ]udge(\d+)@", em)
-            if m:
-                return f"SJ-P{int(m.group(1))}"
-            return f"J-{j.id}"
+    if _is_local_seed_judge(em):
         an = j.account_number
+        if an is not None and an >= _BACKUP_MIN:
+            return f"J-PB{an - 100}"
         if an is not None:
-            if an >= _BACKUP_STU_MIN:
-                return f"SJ-B{an - 200}"
-            return f"SJ-{an}"
+            return f"J-P{an}"
+        m = re.search(r"(?:judge|external[jJ]udge|student[jJ]udge|livesim_\w+_[rb]_)(\d+)@", em)
+        if m:
+            return f"J-P{int(m.group(1))}"
         return f"J-{j.id}"
+    an = j.account_number
+    if an is not None:
+        return f"J-B{an - 100}" if an >= _BACKUP_MIN else f"J-{an}"
     return f"J-{j.id}"
 
 
 def _monitor_judge_sort_key(j: User) -> tuple:
-    """Gmail first; then all local seed (showcase + livesim together); then any other domain."""
     em = _email_lower(j.email)
     if em.endswith("@gmail.com"):
         tier = 0
@@ -119,21 +73,19 @@ def _monitor_judge_sort_key(j: User) -> tuple:
         tier = 1
     else:
         tier = 2
-    ext_first = 0 if j.judge_type == JudgeType.EXTERNAL else 1
-    return (tier, ext_first, j.id)
+    return (tier, j.id)
 
 
 def _judge_display_id_map(judges: list[User]) -> dict[int, str]:
     return {j.id: _judge_display_id(j) for j in judges}
 
 
-def _checked_in_pool_count(db: Session, slot: Literal["external", "student"]) -> int:
-    jt = JudgeType.EXTERNAL if slot == "external" else JudgeType.STUDENT
+def _checked_in_pool_count(db: Session) -> int:
     return (
         db.query(func.count(User.id))
         .filter(
             User.role == UserRole.JUDGE,
-            User.judge_type == jt,
+            User.judge_type == JudgeType.EXTERNAL,
             User.account_status == "assigned",
             User.is_available_for_event.is_(True),
             or_(User.judge_role == "regular", User.judge_role.is_(None)),
@@ -155,15 +107,11 @@ def get_assignment_phase(
     phase: Literal[1, 2] = 2 if p2 is not None else 1
 
     ce_display = es.confirmed_external if es.confirmed_external is not None else 1
-    cs_display = es.confirmed_student if es.confirmed_student is not None else 1
     ce = max(1, ce_display)
-    cs = max(1, cs_display)
     thr = float(es.arrival_threshold) if es.arrival_threshold is not None else 0.8
 
-    n_e = _checked_in_pool_count(db, "external")
-    n_s = _checked_in_pool_count(db, "student")
+    n_e = _checked_in_pool_count(db)
     re = round(n_e / ce, 4)
-    rs = round(n_s / cs, 4)
 
     suggest = False
     reason = ""
@@ -172,19 +120,19 @@ def get_assignment_phase(
         reason = f"Phase 2 already started ({p2.isoformat() if p2 else ''})."
     elif total_posters <= 0:
         reason = "Add posters before running Phase 2."
-    elif n_e < 1 or n_s < 1:
-        reason = "Wait until at least one external and one student judge have checked in."
-    elif re < thr or rs < thr:
+    elif n_e < 1:
+        reason = "Wait until at least one judge has checked in."
+    elif re < thr:
         reason = (
-            f"Arrival below threshold ({thr:.0%}): external {re:.0%} "
-            f"({n_e}/{ce} confirmed), student {rs:.0%} ({n_s}/{cs}). "
+            f"Arrival below threshold ({thr:.0%}): {re:.0%} "
+            f"({n_e}/{ce} confirmed). "
             "Phase 1 runs per check-in; trigger Phase 2 when most expected judges are here."
         )
     else:
         suggest = True
         reason = (
-            f"Checked-in pool meets arrival threshold ({thr:.0%}) for both types "
-            f"(external {re:.0%}, student {rs:.0%}). Good time to run Phase 2 gap pass."
+            f"Checked-in judges meet arrival threshold ({thr:.0%}) ({re:.0%}). "
+            "Good time to run Phase 2 gap pass."
         )
 
     return AssignmentPhaseResponse(
@@ -193,11 +141,8 @@ def get_assignment_phase(
         suggest_trigger_phase2=suggest,
         suggest_reason=reason,
         checked_in_external=n_e,
-        checked_in_student=n_s,
         confirmed_external=ce_display,
-        confirmed_student=cs_display,
         rate_external=re,
-        rate_student=rs,
         arrival_threshold=thr,
     )
 
@@ -219,27 +164,19 @@ def get_monitor_coverage(
     total_posters = db.query(func.count(Poster.id)).scalar() or 0
     assignments_made = db.query(func.count(Assignment.id)).scalar() or 0
 
-    assign_by_poster: dict[int, tuple[int, int, int]] = {}
+    assign_by_poster: dict[int, int] = {}
     if poster_id_set:
         slot_agg = (
             db.query(
                 Assignment.poster_id,
                 func.count(Assignment.id).label("n_all"),
-                func.coalesce(
-                    func.sum(case((Assignment.slot_type == "external", 1), else_=0)),
-                    0,
-                ).label("n_ej"),
-                func.coalesce(
-                    func.sum(case((Assignment.slot_type == "student", 1), else_=0)),
-                    0,
-                ).label("n_sj"),
             )
             .filter(Assignment.poster_id.in_(poster_id_set))
             .group_by(Assignment.poster_id)
             .all()
         )
-        for pid, n_all, n_ej, n_sj in slot_agg:
-            assign_by_poster[int(pid)] = (int(n_all), int(n_ej), int(n_sj))
+        for pid, n_all in slot_agg:
+            assign_by_poster[int(pid)] = int(n_all)
 
     submitted_by_poster: dict[int, int] = {}
     if poster_id_set:
@@ -256,6 +193,7 @@ def get_monitor_coverage(
 
     judge_ids_by_poster: dict[int, list[int]] = defaultdict(list)
     submitted_pairs: set[tuple[int, int]] = set()
+    bpc_submitted_pairs: set[tuple[int, int]] = set()
     if poster_id_set:
         for pid, jid in (
             db.query(Assignment.poster_id, Assignment.judge_id)
@@ -273,6 +211,15 @@ def get_monitor_coverage(
             .all()
         ):
             submitted_pairs.add((int(pid), int(jid)))
+        for pid, jid in (
+            db.query(BpcEvaluation.poster_id, BpcEvaluation.judge_id)
+            .filter(
+                BpcEvaluation.poster_id.in_(poster_id_set),
+                BpcEvaluation.submitted_at.isnot(None),
+            )
+            .all()
+        ):
+            bpc_submitted_pairs.add((int(pid), int(jid)))
 
     judge_assign_totals: dict[int, int] = {}
     for jid, cnt in db.query(Assignment.judge_id, func.count(Assignment.id)).group_by(Assignment.judge_id).all():
@@ -282,7 +229,7 @@ def get_monitor_coverage(
         db.query(User)
         .filter(
             User.role == UserRole.JUDGE,
-            User.judge_type.in_((JudgeType.EXTERNAL, JudgeType.STUDENT)),
+            User.judge_type == JudgeType.EXTERNAL,
         )
         .all()
     )
@@ -293,14 +240,13 @@ def get_monitor_coverage(
     posters_out: list[dict[str, Any]] = []
     complete_posters = 0
     for p in posters_orm:
-        n_all, n_ej, n_sj = assign_by_poster.get(p.id, (0, 0, 0))
+        n_all = assign_by_poster.get(p.id, 0)
         sub_n = submitted_by_poster.get(p.id, 0)
         is_green = sub_n == n_all and n_all > 0
         if is_green:
             complete_posters += 1
         cat_str = p.category.value if hasattr(p.category, "value") else str(p.category)
-        ej_t = int(p.external_slots) if p.external_slots is not None else 3
-        sj_t = int(p.student_slots) if p.student_slots is not None else 2
+        target = int(p.external_slots) if p.external_slots is not None else 3
         jids = sorted(set(judge_ids_by_poster.get(p.id, [])))
         judge_slots = [
             {
@@ -309,25 +255,30 @@ def get_monitor_coverage(
             }
             for jid in jids
         ]
+        bpc_judge_slots = [
+            {
+                "display_id": judge_display_map.get(jid, f"J-{jid}"),
+                "submitted": (p.id, jid) in bpc_submitted_pairs,
+            }
+            for jid in jids
+        ]
         posters_out.append(
             {
                 "poster_id": p.id,
                 "title": p.title,
                 "category": cat_str,
-                "ej_filled": n_ej,
-                "sj_filled": n_sj,
-                "ej_target": ej_t,
-                "sj_target": sj_t,
+                "target": target,
                 "status": "complete" if is_green else "empty",
                 "assigned_judges": n_all,
                 "submitted_count": sub_n,
                 "assigned_judge_ids": jids,
                 "judge_slots": judge_slots,
+                "bpc_judge_slots": bpc_judge_slots,
             }
         )
 
     es = get_or_create_event_setting(db)
-    pool_ext = (
+    pool_judges = (
         db.query(func.count(User.id))
         .filter(
             User.role == UserRole.JUDGE,
@@ -337,32 +288,18 @@ def get_monitor_coverage(
         .scalar()
         or 0
     )
-    pool_stu = (
-        db.query(func.count(User.id))
-        .filter(
-            User.role == UserRole.JUDGE,
-            User.judge_type == JudgeType.STUDENT,
-            User.is_active.is_(True),
-        )
-        .scalar()
-        or 0
-    )
 
     judge_display = _judge_display_id_map(judges_ordered)
     judges_out: list[dict[str, Any]] = []
-    checked_in_external = 0
-    checked_in_student = 0
+    checked_in_count = 0
     for j in judges_ordered:
-        jt = j.judge_type.value if j.judge_type and hasattr(j.judge_type, "value") else str(j.judge_type)
-        if jt == "external":
-            checked_in_external += 1 if j.is_available_for_event else 0
-        elif jt == "student":
-            checked_in_student += 1 if j.is_available_for_event else 0
+        if j.is_available_for_event:
+            checked_in_count += 1
         judges_out.append(
             {
                 "id": j.id,
                 "display_id": judge_display.get(j.id, f"J-{j.id}"),
-                "judge_type": jt,
+                "judge_type": "external",
                 "name": j.name,
                 "assigned_count": judge_assign_totals.get(j.id, 0),
                 "submitted_count": None,
@@ -380,13 +317,10 @@ def get_monitor_coverage(
         "summary": {
             "total_posters": total_posters,
             "complete_posters": complete_posters,
-            "checked_in_external": checked_in_external,
-            "checked_in_student": checked_in_student,
+            "checked_in_external": checked_in_count,
             "assignment_slots_total": assignments_made,
             "confirmed_external": es.confirmed_external,
-            "confirmed_student": es.confirmed_student,
-            "pool_external_judges": int(pool_ext),
-            "pool_student_judges": int(pool_stu),
+            "pool_external_judges": int(pool_judges),
         },
         "gap_pool_count": 0,
         "source_meta": {
@@ -395,7 +329,6 @@ def get_monitor_coverage(
             "limitations": [
                 "gap_pool_count not exposed here yet (0).",
                 "Per-judge submitted_count/draft_count/avg_speed_mins/at_risk remain null (use GET /organizer/monitor/judges).",
-                "confirmed_* = event_settings (pre-event plan); pool_* = active judge rows by type (incl. backup accounts).",
             ],
         },
     }
@@ -438,7 +371,7 @@ def get_monitor_judges(
     """
     judges = (
         db.query(User)
-        .filter(User.role == UserRole.JUDGE, User.judge_type.isnot(None))
+        .filter(User.role == UserRole.JUDGE, User.judge_type == JudgeType.EXTERNAL)
         .all()
     )
     judges = sorted(judges, key=_monitor_judge_sort_key)

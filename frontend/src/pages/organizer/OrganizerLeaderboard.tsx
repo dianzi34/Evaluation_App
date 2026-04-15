@@ -217,23 +217,8 @@ export const OrganizerLeaderboard: React.FC = () => {
                   <p>
                     <strong>Student:</strong> {entry.student_name}
                   </p>
-                  <div className="mt-2 grid grid-cols-2 gap-2">
-                    <div>
-                      <p className="text-sm text-gray-600">External Avg</p>
-                      <p className="font-semibold">{entry.external_avg_score.toFixed(2)}</p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-gray-600">Student Avg</p>
-                      <p className="font-semibold">{entry.student_avg_score.toFixed(2)}</p>
-                    </div>
-                  </div>
                   <p className="text-sm text-gray-600 mt-2">
-                    <strong>Evaluations:</strong> {entry.external_evaluation_count} External,{' '}
-                    {entry.student_evaluation_count} Student
-                    {entry.evaluation_count !==
-                      entry.external_evaluation_count + entry.student_evaluation_count && (
-                      <> · {entry.evaluation_count} submitted total</>
-                    )}
+                    <strong>Evaluations:</strong> {entry.evaluation_count} submitted
                   </p>
                 </IonCardContent>
               </IonCard>

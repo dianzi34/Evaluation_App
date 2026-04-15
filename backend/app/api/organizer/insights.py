@@ -100,11 +100,7 @@ def get_bpc_leaderboard(
             "category": item.category,
             "student_name": item.student_name,
             "overall_score": item.overall_score,
-            "external_avg_score": item.external_avg_score,
-            "student_avg_score": item.student_avg_score,
             "evaluation_count": item.evaluation_count,
-            "external_evaluation_count": item.external_evaluation_count,
-            "student_evaluation_count": item.student_evaluation_count,
             "is_eligible": item.is_eligible,
         }
         for item in items

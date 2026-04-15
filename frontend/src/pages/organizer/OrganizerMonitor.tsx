@@ -24,9 +24,7 @@ import { BackButton } from '../../components/navigation/BackButton';
 import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 import { useJudgeDropoutMutation } from '../../hooks/useJudgeDropoutMutation';
 
-const DEFAULT_EJ_TARGET = 3;
-const DEFAULT_SJ_TARGET = 2;
-const TOTAL_TARGET = DEFAULT_EJ_TARGET + DEFAULT_SJ_TARGET;
+const DEFAULT_TARGET = 3;
 
 function formatElapsedBrief(ms: number): string {
   if (ms <= 0) return '0m';
@@ -257,10 +255,10 @@ const ACTIVE_JUDGE_PREVIEW = 6;
 
 function compactJudgeId(displayId: string): string {
   return displayId
-    .replace(/^(EJ|SJ)-PB(\d+)$/, '$1PB$2')
-    .replace(/^(EJ|SJ)-P(\d+)$/, '$1P$2')
-    .replace(/^(EJ|SJ)-B(\d+)$/, '$1B$2')
-    .replace(/^(EJ|SJ)-(\d+)$/, '$1$2');
+    .replace(/^J-PB(\d+)$/, 'JPB$1')
+    .replace(/^J-P(\d+)$/, 'JP$1')
+    .replace(/^J-B(\d+)$/, 'JB$1')
+    .replace(/^J-(\d+)$/, 'J$1');
 }
 
 function slotSegmentStyle(state: MonitorSlotState): CSSProperties {
@@ -811,7 +809,7 @@ export const OrganizerMonitor: FC = () => {
         {posterListOrdered.map((p, idx) => {
           const pid = p.poster_id;
           const done =
-            type === 'assignment' ? p.assigned_judges >= TOTAL_TARGET : p.submitted_count >= TOTAL_TARGET;
+            type === 'assignment' ? p.assigned_judges >= DEFAULT_TARGET : p.submitted_count >= DEFAULT_TARGET;
           return (
             <PosterHeatCell
               key={pid}
@@ -892,24 +890,14 @@ export const OrganizerMonitor: FC = () => {
               value={fmtSummaryInt(data?.summary?.total_posters)}
             />
             <LiveHeadlineStatTile
-              label="Confirmed EJ"
-              hint="planned external headcount (pre-event)"
+              label="Confirmed Judges"
+              hint="planned judge headcount (pre-event)"
               value={fmtSummaryInt(data?.summary?.confirmed_external)}
             />
             <LiveHeadlineStatTile
-              label="EJ pool"
-              hint="active external judge accounts (incl. backup)"
+              label="Judge pool"
+              hint="active judge accounts (incl. backup)"
               value={fmtSummaryInt(data?.summary?.pool_external_judges)}
-            />
-            <LiveHeadlineStatTile
-              label="Confirmed SJ"
-              hint="planned student headcount (pre-event)"
-              value={fmtSummaryInt(data?.summary?.confirmed_student)}
-            />
-            <LiveHeadlineStatTile
-              label="SJ pool"
-              hint="active student judge accounts (incl. backup)"
-              value={fmtSummaryInt(data?.summary?.pool_student_judges)}
             />
           </div>
           <div
@@ -1054,7 +1042,7 @@ export const OrganizerMonitor: FC = () => {
                     Poster progress heatmaps
                   </h2>
                   <span style={{ fontSize: 11, color: 'var(--color-text-tertiary)' }}>
-                    {posterCount} posters · target {DEFAULT_EJ_TARGET}e{DEFAULT_SJ_TARGET}s
+                    {posterCount} posters · target {DEFAULT_TARGET} judges/poster
                   </span>
                 </div>
                 <div style={{ display: 'flex', gap: 10 }}>
@@ -1085,75 +1073,87 @@ export const OrganizerMonitor: FC = () => {
               </div>
 
               {/* Poster Scoring Track */}
-              <div style={{ ...monitorMockCardStyle(), marginTop: 10 }}>
-                <span style={{ fontSize: 14, fontWeight: 800, color: '#18181b', lineHeight: 1.1, display: 'block', marginBottom: 6 }}>Scoring Track</span>
-                <div style={{ maxWidth: 480 }}>
-                  {/* Header */}
-                  <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: '28px repeat(5, 1fr)',
-                    gap: 2,
-                    alignItems: 'center',
-                    paddingBottom: 2,
-                    borderBottom: '1px solid #d4d4d8',
-                    fontSize: 8,
-                    fontWeight: 800,
-                    color: '#a1a1aa',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.04em',
-                  }}>
-                    <span>#</span>
-                    {[1,2,3,4,5].map((n) => (
-                      <span key={n} style={{ textAlign: 'center' }}>{n}</span>
-                    ))}
+              {(['judge_slots', 'bpc_judge_slots'] as const).map((slotKey) => {
+                const isBpc = slotKey === 'bpc_judge_slots';
+                // Dynamic column count: max target across all posters
+                const trackCols = Math.max(
+                  DEFAULT_TARGET,
+                  ...posterListOrdered.map((p) => p.target ?? DEFAULT_TARGET),
+                );
+                return (
+                  <div key={slotKey} style={{ ...monitorMockCardStyle(), marginTop: 10 }}>
+                    <span style={{ fontSize: 14, fontWeight: 800, color: '#18181b', lineHeight: 1.1, display: 'block', marginBottom: 6 }}>
+                      {isBpc ? 'BPC Scoring Track' : 'Scoring Track'}
+                    </span>
+                    <div style={{ maxWidth: 560 }}>
+                      <div style={{
+                        display: 'grid',
+                        gridTemplateColumns: `42px repeat(${trackCols}, 1fr)`,
+                        gap: 2,
+                        alignItems: 'center',
+                        paddingBottom: 2,
+                        borderBottom: '1px solid #d4d4d8',
+                        fontSize: 8,
+                        fontWeight: 800,
+                        color: '#a1a1aa',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.04em',
+                      }}>
+                        <span style={{ lineHeight: 1.2, textTransform: 'none', whiteSpace: 'nowrap' }}>Poster<br />ID</span>
+                        {Array.from({ length: trackCols }, (_, i) => (
+                          <span key={i} style={{ textAlign: 'center' }}>{i + 1}</span>
+                        ))}
+                      </div>
+                      <div style={{ maxHeight: 620, overflowY: 'auto' }}>
+                        {posterListOrdered.map((p, idx) => {
+                          const slots = (p[slotKey] ?? []) as { display_id: string; submitted: boolean }[];
+                          const colCount = p.target ?? trackCols;
+                          return (
+                            <div key={p.poster_id} style={{
+                              display: 'grid',
+                              gridTemplateColumns: `42px repeat(${trackCols}, 1fr)`,
+                              gap: 2,
+                              alignItems: 'center',
+                              padding: '4px 0',
+                              borderBottom: '1px solid #e4e4e7',
+                            }}>
+                              <span style={{ fontSize: 10, fontWeight: 700, color: '#18181b' }}>{p.poster_id}</span>
+                              {Array.from({ length: trackCols }, (_, i) => {
+                                if (i >= colCount) return <div key={i} />;
+                                const s = slots[i];
+                                return s ? (
+                                  <div key={i} style={{
+                                    height: 14,
+                                    borderRadius: 2,
+                                    background: s.submitted ? '#16a34a' : '#dc2626',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    fontSize: 7,
+                                    fontWeight: 700,
+                                    color: '#fff',
+                                    overflow: 'hidden',
+                                    whiteSpace: 'nowrap',
+                                  }}>
+                                    {s.display_id}
+                                  </div>
+                                ) : (
+                                  <div key={i} style={{
+                                    height: 14,
+                                    borderRadius: 2,
+                                    background: '#fff',
+                                    border: '1.5px solid #a1a1aa',
+                                  }} />
+                                );
+                              })}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </div>
-                  {/* Rows */}
-                  <div style={{ maxHeight: 620, overflowY: 'auto' }}>
-                    {posterListOrdered.map((p) => {
-                      const slots = p.judge_slots ?? [];
-                      return (
-                        <div key={p.poster_id} style={{
-                          display: 'grid',
-                          gridTemplateColumns: '28px repeat(5, 1fr)',
-                          gap: 2,
-                          alignItems: 'center',
-                          padding: '4px 0',
-                          borderBottom: '1px solid #e4e4e7',
-                        }}>
-                          <span style={{ fontSize: 10, fontWeight: 700, color: '#18181b' }}>{p.poster_id}</span>
-                          {Array.from({ length: TOTAL_TARGET }, (_, i) => {
-                            const s = slots[i];
-                            return s ? (
-                              <div key={i} style={{
-                                height: 14,
-                                borderRadius: 2,
-                                background: s.submitted ? '#16a34a' : '#dc2626',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                fontSize: 7,
-                                fontWeight: 700,
-                                color: '#fff',
-                                overflow: 'hidden',
-                                whiteSpace: 'nowrap',
-                              }}>
-                                {s.display_id}
-                              </div>
-                            ) : (
-                              <div key={i} style={{
-                                height: 14,
-                                borderRadius: 2,
-                                background: '#fff',
-                                border: '1.5px solid #a1a1aa',
-                              }} />
-                            );
-                          })}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
+                );
+              })}
 
               <div style={{ padding: '10px 14px', background: 'var(--color-background-secondary)', borderRadius: 8, fontSize: 12, minHeight: 38, marginTop: 10 }}>
                 {detailPoster ? (
@@ -1165,18 +1165,16 @@ export const OrganizerMonitor: FC = () => {
 
                     <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
                       <span>
-                        Assignment: EJ <b style={{ color: detailPoster.ej_filled >= DEFAULT_EJ_TARGET ? '#16a34a' : '#C8102E' }}>{detailPoster.ej_filled}/{DEFAULT_EJ_TARGET}</b>
-                        {' '}· SJ <b style={{ color: detailPoster.sj_filled >= DEFAULT_SJ_TARGET ? '#16a34a' : '#C8102E' }}>{detailPoster.sj_filled}/{DEFAULT_SJ_TARGET}</b>
-                        {' '}· Total <b style={{ color: detailPoster.assigned_judges >= TOTAL_TARGET ? '#16a34a' : '#C8102E' }}>{detailPoster.assigned_judges}/{TOTAL_TARGET}</b>
+                        Assignment: <b style={{ color: detailPoster.assigned_judges >= (detailPoster.target ?? DEFAULT_TARGET) ? '#16a34a' : '#C8102E' }}>{detailPoster.assigned_judges}/{detailPoster.target ?? DEFAULT_TARGET}</b>
                       </span>
                     </div>
 
                     <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
                       <span>
-                        Scoring: submitted <b style={{ color: detailPoster.submitted_count >= TOTAL_TARGET ? '#16a34a' : '#C8102E' }}>{detailPoster.submitted_count}/{TOTAL_TARGET}</b>
+                        Scoring: submitted <b style={{ color: detailPoster.submitted_count >= (detailPoster.target ?? DEFAULT_TARGET) ? '#16a34a' : '#C8102E' }}>{detailPoster.submitted_count}/{detailPoster.target ?? DEFAULT_TARGET}</b>
                       </span>
                       <span style={{ fontSize: 11, color: 'var(--color-text-tertiary)' }}>
-                        Pending submissions: {Math.max(0, TOTAL_TARGET - detailPoster.submitted_count)}
+                        Pending submissions: {Math.max(0, (detailPoster.target ?? DEFAULT_TARGET) - detailPoster.submitted_count)}
                       </span>
                     </div>
 
