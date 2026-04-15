@@ -24,7 +24,7 @@ import { BackButton } from '../../components/navigation/BackButton';
 import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 import { useJudgeDropoutMutation } from '../../hooks/useJudgeDropoutMutation';
 
-const DEFAULT_TARGET = 3;
+const DEFAULT_TARGET = 5;
 
 function formatElapsedBrief(ms: number): string {
   if (ms <= 0) return '0m';
