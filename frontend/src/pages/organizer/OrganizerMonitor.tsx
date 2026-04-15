@@ -242,7 +242,7 @@ function PosterHeatCell({
         alignItems: 'center',
         justifyContent: 'center',
         color: 'rgba(255,255,255,0.96)',
-        fontSize: 12,
+        fontSize: 11,
         fontWeight: 800,
         cursor: 'pointer',
         outline: selected ? '2px solid var(--color-text-primary)' : 'none',
@@ -1085,55 +1085,73 @@ export const OrganizerMonitor: FC = () => {
               </div>
 
               {/* Poster Scoring Track */}
-              <div style={{ marginTop: 10 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--color-text-secondary)', marginBottom: 6 }}>
-                  Scoring Track
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 340, overflowY: 'auto' }}>
-                  {posterListOrdered.map((p) => {
-                    const slots = p.judge_slots ?? [];
-                    const empties = Math.max(0, TOTAL_TARGET - slots.length);
-                    return (
-                      <div key={p.poster_id} style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-                        <span style={{ fontSize: 10, color: 'var(--color-text-tertiary)', width: 22, textAlign: 'right', flexShrink: 0 }}>
-                          {p.poster_id}
-                        </span>
-                        {slots.map((s, i) => (
-                          <div
-                            key={i}
-                            style={{
-                              flex: 1,
-                              height: 18,
-                              borderRadius: 3,
-                              background: s.submitted ? '#16a34a' : '#dc2626',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontSize: 8,
-                              fontWeight: 700,
-                              color: '#fff',
-                              overflow: 'hidden',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            {s.display_id}
-                          </div>
-                        ))}
-                        {Array.from({ length: empties }).map((_, i) => (
-                          <div
-                            key={`e-${i}`}
-                            style={{
-                              flex: 1,
-                              height: 18,
-                              borderRadius: 3,
-                              background: 'var(--color-background-secondary)',
-                              border: '1px solid var(--color-border)',
-                            }}
-                          />
-                        ))}
-                      </div>
-                    );
-                  })}
+              <div style={{ ...monitorMockCardStyle(), marginTop: 10 }}>
+                <span style={{ fontSize: 14, fontWeight: 800, color: '#18181b', lineHeight: 1.1, display: 'block', marginBottom: 6 }}>Scoring Track</span>
+                <div style={{ maxWidth: 480 }}>
+                  {/* Header */}
+                  <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: '28px repeat(5, 1fr)',
+                    gap: 2,
+                    alignItems: 'center',
+                    paddingBottom: 2,
+                    borderBottom: '1px solid #d4d4d8',
+                    fontSize: 8,
+                    fontWeight: 800,
+                    color: '#a1a1aa',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.04em',
+                  }}>
+                    <span>#</span>
+                    {[1,2,3,4,5].map((n) => (
+                      <span key={n} style={{ textAlign: 'center' }}>{n}</span>
+                    ))}
+                  </div>
+                  {/* Rows */}
+                  <div style={{ maxHeight: 620, overflowY: 'auto' }}>
+                    {posterListOrdered.map((p) => {
+                      const slots = p.judge_slots ?? [];
+                      return (
+                        <div key={p.poster_id} style={{
+                          display: 'grid',
+                          gridTemplateColumns: '28px repeat(5, 1fr)',
+                          gap: 2,
+                          alignItems: 'center',
+                          padding: '4px 0',
+                          borderBottom: '1px solid #e4e4e7',
+                        }}>
+                          <span style={{ fontSize: 10, fontWeight: 700, color: '#18181b' }}>{p.poster_id}</span>
+                          {Array.from({ length: TOTAL_TARGET }, (_, i) => {
+                            const s = slots[i];
+                            return s ? (
+                              <div key={i} style={{
+                                height: 14,
+                                borderRadius: 2,
+                                background: s.submitted ? '#16a34a' : '#dc2626',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                fontSize: 7,
+                                fontWeight: 700,
+                                color: '#fff',
+                                overflow: 'hidden',
+                                whiteSpace: 'nowrap',
+                              }}>
+                                {s.display_id}
+                              </div>
+                            ) : (
+                              <div key={i} style={{
+                                height: 14,
+                                borderRadius: 2,
+                                background: '#fff',
+                                border: '1.5px solid #a1a1aa',
+                              }} />
+                            );
+                          })}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 
