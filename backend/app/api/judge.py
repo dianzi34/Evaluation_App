@@ -435,14 +435,6 @@ def submit_evaluation(
 # BPC Award evaluation endpoints
 # ──────────────────────────────────────────
 
-def _validate_bpc_criteria(v: int, name: str) -> int:
-    if not 0 <= v <= 3:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"{name} must be between 0 and 3",
-        )
-    return v
-
 
 @router.get("/bpc-evaluations/{poster_id}", response_model=BpcEvaluationGetResponse)
 def get_bpc_evaluation(

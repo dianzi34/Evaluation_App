@@ -65,11 +65,13 @@ def build_bpc_leaderboard(db: Session, category: str | None = None) -> List[BpcL
         poster_query = poster_query.filter(Poster.category == category)
     posters = poster_query.all()
 
+    # Pre-load all judges to avoid N+1 queries
+    all_judges: dict[int, User] = {j.id: j for j in db.query(User).filter(User.judge_type.isnot(None)).all()}
+
     items: List[BpcLeaderboardItem] = []
     for poster in posters:
         submitted_evals = (
             db.query(BpcEvaluation)
-            .join(User, BpcEvaluation.judge_id == User.id)
             .filter(
                 BpcEvaluation.poster_id == poster.id,
                 BpcEvaluation.submitted_at.isnot(None),
@@ -82,7 +84,7 @@ def build_bpc_leaderboard(db: Session, category: str | None = None) -> List[BpcL
 
         for ev in submitted_evals:
             score = _per_judge_score(ev)
-            judge = db.query(User).filter(User.id == ev.judge_id).first()
+            judge = all_judges.get(ev.judge_id)
             if judge and judge.judge_type == JudgeType.EXTERNAL:
                 external_scores.append(score)
             elif judge and judge.judge_type == JudgeType.STUDENT:

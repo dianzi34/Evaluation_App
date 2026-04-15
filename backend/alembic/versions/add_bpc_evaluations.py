@@ -23,7 +23,7 @@ def upgrade() -> None:
         sa.Column("first_submitted_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("last_submitted_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now()),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now()),
+        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), onupdate=sa.func.now()),
         sa.UniqueConstraint("poster_id", "judge_id", name="unique_bpc_poster_judge"),
     )
 
