@@ -1119,7 +1119,7 @@ export const OrganizerMonitor: FC = () => {
                             }}>
                               <span style={{ fontSize: 10, fontWeight: 700, color: '#18181b' }}>{p.poster_id}</span>
                               {Array.from({ length: trackCols }, (_, i) => {
-                                if (i >= colCount) return <div key={i} style={{ height: 14, borderRadius: 2, background: '#f4f4f5', border: '1.5px dashed #d4d4d8' }} />;
+                                if (i >= colCount) return <div key={i} style={{ height: 14, borderRadius: 2, background: '#fff', border: '1.5px solid #a1a1aa' }} />;
                                 const s = slots[i];
                                 return s ? (
                                   <div key={i} style={{
