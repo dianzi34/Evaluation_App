@@ -787,7 +787,7 @@ export const OrganizerMonitor: FC = () => {
 
   const handleJudgeRowAct = useCallback(
     (j: MonitorJudgeRow) => {
-      if (j.status === 'slow') {
+      if (j.status === 'slow' || j.status === 'assigned') {
         if (
           window.confirm(
             `Mark ${compactJudgeId(j.display_id)} as left? Removes assignments and may refill from gaps (account deactivation).`
