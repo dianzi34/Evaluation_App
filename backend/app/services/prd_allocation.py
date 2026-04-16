@@ -239,7 +239,10 @@ def try_assign_one_gap(db: Session, es: EventSetting) -> bool:
                     is_confirmed=False,
                 )
             )
-            db.delete(gap)
+            db.query(GapPool).filter(
+                GapPool.poster_id == gap.poster_id,
+                GapPool.slot_type == slot_type,
+            ).delete(synchronize_session=False)
             db.flush()
             return True
 
@@ -377,7 +380,10 @@ def try_assign_one_gap_after_submit(db: Session, user: User, es: EventSetting) -
                 is_confirmed=False,
             )
         )
-        db.delete(gap)
+        db.query(GapPool).filter(
+            GapPool.poster_id == pid,
+            GapPool.slot_type == jt,
+        ).delete(synchronize_session=False)
         db.flush()
         return pid
     return None
