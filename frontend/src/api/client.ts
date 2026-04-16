@@ -36,16 +36,19 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+// Prevent multiple concurrent 401s from triggering multiple redirects
+let _handlingExpiry = false;
+
 // Response interceptor to handle errors
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     const status = error.response?.status;
     const url = error.config?.url;
-    // Only auto-logout on 401 for authenticated requests (not during login itself)
-    if (status === 401 && url !== '/auth/login') {
+    if (status === 401 && url !== '/auth/login' && !_handlingExpiry) {
+      _handlingExpiry = true;
       useAuthStore.getState().logout();
-      window.location.href = '/login';
+      window.location.href = '/login?expired=1';
     }
     return Promise.reject(error);
   }

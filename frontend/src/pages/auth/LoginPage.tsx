@@ -10,7 +10,7 @@ import {
   IonToolbar,
 } from '@ionic/react';
 import { useState } from 'react';
-import { useHistory } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 import { authApi } from '../../api/auth';
 import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
@@ -22,7 +22,9 @@ export const LoginPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const history = useHistory();
+  const location = useLocation();
   const { login } = useAuthStore();
+  const sessionExpired = new URLSearchParams(location.search).get('expired') === '1';
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,6 +88,9 @@ export const LoginPage: React.FC = () => {
                 required
               />
             </IonItem>
+            {sessionExpired && !error && (
+              <p className="text-yellow-600 mt-4">Session expired, please sign in again.</p>
+            )}
             {error && <p className="text-red-500 mt-4">{error}</p>}
             <IonButton expand="block" type="submit" disabled={loading} className="mt-6">
               {loading ? 'Logging in...' : 'Login'}
