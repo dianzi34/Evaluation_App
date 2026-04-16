@@ -35,6 +35,7 @@ class Poster(PosterBase):
     # qr_code is optional in the DB model (nullable=True), so allow None here
     qr_code: str | None = None
     created_at: datetime
+    bpc_submitted: bool = False
 
     class Config:
         from_attributes = True

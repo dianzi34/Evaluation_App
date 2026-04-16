@@ -13,6 +13,7 @@ export interface Poster {
   leaderboard_track?: LeaderboardTrack;
   qr_code: string | null;
   created_at: string;
+  bpc_submitted?: boolean;
 }
 
 export interface Evaluation {

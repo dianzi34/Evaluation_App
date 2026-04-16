@@ -140,12 +140,12 @@ export const CheckinPage: React.FC = () => {
             />
           </IonItem>
           <IonItem>
-            <IonLabel position="stacked">Personal Email</IonLabel>
+            <IonLabel position="stacked">Personal Email (Optional)</IonLabel>
             <IonInput
               value={personalEmail}
               onIonInput={(e) => setPersonalEmail(e.detail.value ?? '')}
               placeholder="Enter your personal email"
-              type="email"
+              type="text"
               clearInput
             />
           </IonItem>

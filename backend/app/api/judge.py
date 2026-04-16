@@ -145,7 +145,19 @@ def get_assigned_posters(
         Assignment.judge_id == current_user.id).all()
     poster_ids = [assignment.poster_id for assignment in assignments]
     posters = db.query(Poster).filter(Poster.id.in_(poster_ids)).all()
-    return posters
+    bpc_submitted_ids = set(
+        row.poster_id for row in db.query(BpcEvaluation.poster_id).filter(
+            BpcEvaluation.judge_id == current_user.id,
+            BpcEvaluation.poster_id.in_(poster_ids),
+            BpcEvaluation.submitted_at.isnot(None),
+        )
+    )
+    result = []
+    for poster in posters:
+        d = {c.name: getattr(poster, c.name) for c in poster.__table__.columns}
+        d['bpc_submitted'] = poster.id in bpc_submitted_ids
+        result.append(PosterSchema.model_validate(d))
+    return result
 
 
 @router.get("/evaluations/{poster_id}", response_model=EvaluationGetResponse)

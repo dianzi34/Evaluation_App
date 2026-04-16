@@ -1,4 +1,5 @@
 import {
+  IonAlert,
   IonBackButton,
   IonButton,
   IonButtons,
@@ -33,6 +34,7 @@ export const JudgeEvaluation: React.FC = () => {
   const [criteria3, setCriteria3] = useState<number>(3);
   const [comments, setComments] = useState('');
   const [guideModalOpen, setGuideModalOpen] = useState(false);
+  const [showBpcPrompt, setShowBpcPrompt] = useState(false);
 
   const {
     data: evalDetail,
@@ -132,10 +134,11 @@ export const JudgeEvaluation: React.FC = () => {
         });
       }
       present({
-        message: data.submission_version && data.submission_version > 1 ? 'Evaluation updated.' : 'Evaluation submitted.',
-        duration: 2500,
+        message: data.submission_version && data.submission_version > 1 ? 'Evaluation updated.' : 'Evaluation submitted successfully.',
+        duration: 1500,
         color: 'success',
       });
+      setShowBpcPrompt(true);
     },
     onError: (err: any) => {
       const status = err.response?.status;
@@ -347,6 +350,28 @@ export const JudgeEvaluation: React.FC = () => {
         isOpen={guideModalOpen}
         onDismiss={() => setGuideModalOpen(false)}
         awardTrack={awardTrack}
+      />
+      <IonAlert
+        isOpen={showBpcPrompt}
+        header="Score BPC Award?"
+        message="Would you like to score the BPC Award for this poster?"
+        buttons={[
+          {
+            text: 'No',
+            role: 'cancel',
+            handler: () => {
+              setShowBpcPrompt(false);
+              history.push('/judge/dashboard');
+            },
+          },
+          {
+            text: 'Yes',
+            handler: () => {
+              setShowBpcPrompt(false);
+              history.push(`/judge/bpc-evaluation/${posterId}`);
+            },
+          },
+        ]}
       />
     </>
   );

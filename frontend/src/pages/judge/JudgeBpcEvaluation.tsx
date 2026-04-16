@@ -12,7 +12,7 @@ import {
 } from '@ionic/react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useHistory, useParams } from 'react-router-dom';
 import { judgeApi } from '../../api/judge';
 import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 
@@ -65,6 +65,7 @@ const BPC_CRITERIA = [
 
 export const JudgeBpcEvaluation: React.FC = () => {
   const { posterId } = useParams<{ posterId: string }>();
+  const history = useHistory();
   const queryClient = useQueryClient();
   const [present] = useIonToast();
 
@@ -121,11 +122,13 @@ export const JudgeBpcEvaluation: React.FC = () => {
       judgeApi.submitBpcEvaluation(Number(posterId), { criteria1, criteria2, criteria3, criteria4 }),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['bpc-evaluation', posterId] });
+      queryClient.invalidateQueries({ queryKey: ['judge-posters'] });
       present({
         message: data.submission_version && data.submission_version > 1 ? 'BPC evaluation updated.' : 'BPC evaluation submitted.',
-        duration: 2500,
+        duration: 1500,
         color: 'success',
       });
+      history.push('/judge/dashboard');
     },
     onError: (err: any) => {
       const detail = err.response?.data?.detail;
