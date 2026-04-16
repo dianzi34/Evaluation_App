@@ -12,6 +12,7 @@ import {
   IonPage,
   IonTitle,
   IonToolbar,
+  useIonAlert,
   useIonToast,
 } from '@ionic/react';
 import { arrowForward, play, refreshOutline, warning } from 'ionicons/icons';
@@ -640,6 +641,7 @@ function LiveJudgeStatusPanel({
 
 export const OrganizerMonitor: FC = () => {
   const [present] = useIonToast();
+  const [presentAlert] = useIonAlert();
   const queryClient = useQueryClient();
   const dropoutMutation = useJudgeDropoutMutation();
   const [nowTick, setNowTick] = useState(() => Date.now());
@@ -788,18 +790,23 @@ export const OrganizerMonitor: FC = () => {
   const handleJudgeRowAct = useCallback(
     (j: MonitorJudgeRow) => {
       if (j.status === 'slow' || j.status === 'assigned') {
-        if (
-          window.confirm(
-            `Mark ${compactJudgeId(j.display_id)} as left? Removes assignments and may refill from gaps (account deactivation).`
-          )
-        ) {
-          dropoutMutation.mutate(j.id);
-        }
+        presentAlert({
+          header: `Mark ${compactJudgeId(j.display_id)} as left?`,
+          message: 'Removes unsubmitted assignments → gap pool. Account will be deactivated.',
+          buttons: [
+            { text: 'Cancel', role: 'cancel' },
+            {
+              text: 'Mark Left',
+              role: 'destructive',
+              handler: () => { dropoutMutation.mutate(j.id); },
+            },
+          ],
+        });
       } else {
         present({ message: `${compactJudgeId(j.display_id)} · ${j.name}`, duration: 2200, color: 'medium' });
       }
     },
-    [dropoutMutation, present],
+    [dropoutMutation, present, presentAlert],
   );
 
   const renderPosterGrid = (type: 'assignment' | 'scoring') => {

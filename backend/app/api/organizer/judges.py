@@ -408,6 +408,7 @@ def judge_leave_event(
     es = get_or_create_event_setting(db)
     gaps_added, removed = prd_alloc.release_judge_assignments_to_gap_pool(db, judge)
     filled = prd_alloc.fill_free_gaps_loop(db, es)
+    judge.judge_presence_status = "left"
     account_deactivated = False
     if opts.deactivate_account:
         judge.is_active = False
