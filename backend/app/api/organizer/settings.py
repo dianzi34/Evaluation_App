@@ -1,7 +1,11 @@
+import logging
+import traceback
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
 
 from app.api.dependencies import get_current_organizer
 from app.api.organizer.common import get_or_create_event_setting
@@ -169,41 +173,46 @@ def trigger_phase2(
     db: Session = Depends(get_db),
 ):
     """Phase2: build gap pool from slot deficits, optionally reserve fraction, fill incrementally."""
-    es = get_or_create_event_setting(db)
-    total = db.query(Poster).count()
-    if es.initial_tasks_external is None or es.initial_tasks_student is None:
-        prd_alloc.sync_computed_activity_fields(es, total)
+    try:
+        es = get_or_create_event_setting(db)
+        total = db.query(Poster).count()
+        if es.initial_tasks_external is None or es.initial_tasks_student is None:
+            prd_alloc.sync_computed_activity_fields(es, total)
 
-    now = datetime.now(timezone.utc)
-    already = es.phase2_triggered_at is not None
-    gaps_inserted = 0
-    reserved_n = 0
-    if not already:
-        es.phase2_triggered_at = now
-        db.query(GapPool).filter(GapPool.reason == "phase2_trigger").delete(
-            synchronize_session=False
-        )
-        gaps_inserted = prd_alloc.build_gap_pool_from_deficits(db)
-        reserved_n = prd_alloc.apply_reserved_fraction(db, es)
+        now = datetime.now(timezone.utc)
+        already = es.phase2_triggered_at is not None
+        gaps_inserted = 0
+        reserved_n = 0
+        if not already:
+            es.phase2_triggered_at = now
+            db.query(GapPool).filter(GapPool.reason == "phase2_trigger").delete(
+                synchronize_session=False
+            )
+            gaps_inserted = prd_alloc.build_gap_pool_from_deficits(db)
+            reserved_n = prd_alloc.apply_reserved_fraction(db, es)
 
-    if already:
-        db.query(GapPool).filter(GapPool.status == "reserved").update(
-            {"status": "free"}, synchronize_session=False
-        )
-    filled = prd_alloc.fill_free_gaps_loop(db, es)
-    suggest = prd_alloc.suggest_degrade_external(es, total)
-    db.commit()
-    db.refresh(es)
-    return {
-        "already_triggered": already,
-        "phase2_triggered_at": es.phase2_triggered_at.isoformat()
-        if es.phase2_triggered_at
-        else None,
-        "gaps_inserted_this_call": gaps_inserted,
-        "reserved_marked": reserved_n,
-        "assignments_filled_from_gaps": filled,
-        "suggest_degrade": suggest,
-    }
+        if already:
+            db.query(GapPool).filter(GapPool.status == "reserved").update(
+                {"status": "free"}, synchronize_session=False
+            )
+        filled = prd_alloc.fill_free_gaps_loop(db, es)
+        suggest = prd_alloc.suggest_degrade_external(es, total)
+        db.commit()
+        db.refresh(es)
+        return {
+            "already_triggered": already,
+            "phase2_triggered_at": es.phase2_triggered_at.isoformat()
+            if es.phase2_triggered_at
+            else None,
+            "gaps_inserted_this_call": gaps_inserted,
+            "reserved_marked": reserved_n,
+            "assignments_filled_from_gaps": filled,
+            "suggest_degrade": suggest,
+        }
+    except Exception as exc:
+        db.rollback()
+        logger.error("trigger_phase2 failed: %s\n%s", exc, traceback.format_exc())
+        raise HTTPException(status_code=500, detail=f"Phase2 trigger error: {exc}")
 
 
 @router.post("/degrade")
