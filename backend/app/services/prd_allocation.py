@@ -432,4 +432,5 @@ def release_judge_assignments_to_gap_pool(db: Session, judge: User) -> tuple[int
         db.delete(a)
         removed += 1
     j.judge_presence_status = "left"
+    db.flush()
     return gaps_added, removed
