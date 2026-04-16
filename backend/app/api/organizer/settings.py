@@ -7,6 +7,7 @@ from app.api.dependencies import get_current_organizer
 from app.api.organizer.common import get_or_create_event_setting
 from app.api.organizer.schemas import ActivitySettingsPatch, DegradePostersBody
 from app.core.database import get_db
+from app.models.gap_pool import GapPool
 from app.models.poster import Poster
 from app.models.user import User, UserRole, JudgeType
 from app.services import prd_allocation as prd_alloc
