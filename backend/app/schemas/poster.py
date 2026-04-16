@@ -14,7 +14,7 @@ class PosterBase(BaseModel):
         description="research vs discovery_seeds (Discovery + Seeds awards)",
     )
     external_slots: int = Field(default=3, ge=1)
-    student_slots: int = Field(default=2, ge=1)
+    student_slots: int = Field(default=0, ge=0)
 
 
 class PosterCreate(PosterBase):
