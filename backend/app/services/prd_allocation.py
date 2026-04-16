@@ -240,6 +240,7 @@ def try_assign_one_gap(db: Session, es: EventSetting) -> bool:
                 )
             )
             db.delete(gap)
+            db.flush()
             return True
 
         return False
@@ -370,6 +371,7 @@ def try_assign_one_gap_after_submit(db: Session, user: User, es: EventSetting) -
             )
         )
         db.delete(gap)
+        db.flush()
         return pid
     return None
 
