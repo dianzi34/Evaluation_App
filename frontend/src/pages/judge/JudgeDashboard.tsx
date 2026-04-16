@@ -9,8 +9,9 @@ import {
   IonPage,
   IonTitle,
   IonToolbar,
+  useIonAlert,
 } from '@ionic/react';
-import { useMemo, useState } from 'react';
+import { useMemo, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHistory } from 'react-router-dom';
 import { judgeApi, type Poster } from '../../api/judge';
@@ -23,6 +24,8 @@ export const JudgeDashboard: React.FC = () => {
   const { logout } = useAuthStore();
   const [checkingIn, setCheckingIn] = useState(false);
   const [checkinError, setCheckinError] = useState<string | null>(null);
+  const [presentAlert] = useIonAlert();
+  const knownPosterIds = useRef<Set<number> | null>(null);
 
   const { data: me, isLoading: meLoading } = useQuery({
     queryKey: ['judge-me'],
@@ -32,7 +35,30 @@ export const JudgeDashboard: React.FC = () => {
   const { data: posters, isLoading: postersLoading } = useQuery({
     queryKey: ['judge-posters'],
     queryFn: judgeApi.getAssignedPosters,
+    refetchInterval: 30_000,
   });
+
+  useEffect(() => {
+    if (!posters) return;
+    const currentIds = new Set(posters.map((p) => p.id));
+    if (knownPosterIds.current === null) {
+      // First load — just record, don't alert
+      knownPosterIds.current = currentIds;
+      return;
+    }
+    const newPosters = posters.filter((p) => !knownPosterIds.current!.has(p.id));
+    if (newPosters.length > 0) {
+      knownPosterIds.current = currentIds;
+      const names = newPosters.map((p) => p.title ?? `Poster #${p.id}`).join('\n');
+      presentAlert({
+        header: 'New Assignment',
+        message: `You have been assigned ${newPosters.length} new poster(s):\n${names}`,
+        buttons: [{ text: 'Got it', role: 'confirm' }],
+      });
+    } else {
+      knownPosterIds.current = currentIds;
+    }
+  }, [posters, presentAlert]);
 
   const { data: tasksSummary, isLoading: tasksLoading } = useQuery({
     queryKey: ['judge-tasks-summary'],

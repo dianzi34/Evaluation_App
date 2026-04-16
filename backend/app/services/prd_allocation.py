@@ -327,15 +327,22 @@ def suggest_degrade_external(es: EventSetting, total_posters: int) -> bool:
 
 
 def try_assign_one_gap_after_submit(db: Session, user: User, es: EventSetting) -> int | None:
-    """Phase2+: give submitting judge one gap task if under max_load. Returns new poster_id or None."""
+    """Phase2+: give submitting judge one gap task if under load cap. Returns new poster_id or None.
+
+    Late judges (checked in after Phase2) are capped at initial_tasks to match their available
+    time. Regular judges are capped at max_load.
+    """
     if es.phase2_triggered_at is None or user.judge_type is None:
         return None
     jt = user.judge_type.value if hasattr(user.judge_type, "value") else str(user.judge_type)
-    max_l = _max_load_for_judge(es, jt)
-    if _assigned_count(db, user.id) >= max_l:
-        return None
     phase2_at = es.phase2_triggered_at
     is_late = user.checkin_at is not None and user.checkin_at > phase2_at
+    if is_late:
+        cap = (es.initial_tasks_external if jt == "external" else es.initial_tasks_student) or 1
+    else:
+        cap = _max_load_for_judge(es, jt)
+    if _assigned_count(db, user.id) >= cap:
+        return None
 
     gaps = db.query(GapPool).filter(GapPool.slot_type == jt).all()
     if is_late:
@@ -377,12 +384,15 @@ def try_assign_one_gap_after_submit(db: Session, user: User, es: EventSetting) -
 
 
 def try_assign_gap_for_late_checkin(db: Session, user: User, es: EventSetting) -> int:
-    """After Phase2, assign reserved/free gap to a newly checked-in judge. Returns count (0 or 1)."""
+    """After Phase2, assign up to initial_tasks gap(s) to a newly checked-in judge. Returns count."""
     if es.phase2_triggered_at is None or user.judge_type is None:
         return 0
     if user.checkin_at is None or user.checkin_at <= es.phase2_triggered_at:
         return 0
-    return 1 if try_assign_one_gap_after_submit(db, user, es) is not None else 0
+    assigned = 0
+    while try_assign_one_gap_after_submit(db, user, es) is not None:
+        assigned += 1
+    return assigned
 
 
 def release_judge_assignments_to_gap_pool(db: Session, judge: User) -> tuple[int, int]:

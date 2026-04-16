@@ -232,7 +232,7 @@ export const OrganizerJudges: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['organizer', 'gap-pool'] });
       await queryClient.refetchQueries({ queryKey: ['judges'] });
       present({
-        message: `Judge removed. ${data.gaps_added} gap(s) released, ${data.assignments_filled_from_gaps} refilled.`,
+        message: `Judge removed. ${data.assignments_removed ?? 0} assignment(s) released to gap pool (+${data.gaps_added ?? 0} gap slot(s)).`,
         duration: 4000,
         color: 'warning',
       });

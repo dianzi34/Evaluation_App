@@ -405,9 +405,7 @@ def judge_leave_event(
     if judge.judge_presence_status == "left":
         raise HTTPException(status_code=400, detail="Judge has already left the event")
     opts = body or JudgeLeaveBody()
-    es = get_or_create_event_setting(db)
     gaps_added, removed = prd_alloc.release_judge_assignments_to_gap_pool(db, judge)
-    filled = prd_alloc.fill_free_gaps_loop(db, es)
     judge.judge_presence_status = "left"
     account_deactivated = False
     if opts.deactivate_account:
@@ -418,6 +416,5 @@ def judge_leave_event(
     return {
         "gaps_added": gaps_added,
         "assignments_removed": removed,
-        "assignments_filled_from_gaps": filled,
         "account_deactivated": account_deactivated,
     }

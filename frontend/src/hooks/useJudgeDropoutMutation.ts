@@ -25,9 +25,8 @@ export function useJudgeDropoutMutation() {
       await queryClient.refetchQueries({ queryKey: ['judges'] });
       const g = data.gaps_added ?? 0;
       const r = data.assignments_removed ?? 0;
-      const f = data.assignments_filled_from_gaps ?? 0;
       present({
-        message: `Marked left: +${g} gap slot(s), removed ${r} assignment(s), refilled ${f}. Account deactivated.`,
+        message: `Marked left: ${r} assignment(s) released to gap pool (+${g} gap slot(s)). Account deactivated.`,
         duration: 4500,
         color: 'success',
       });
