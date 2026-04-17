@@ -14,6 +14,18 @@ from sqlalchemy.orm import Session
 from app.models.bpc_evaluation import BpcEvaluation
 from app.models.event_setting import EventSetting
 from app.models.poster import Poster
+from app.models.user import User
+from app.api.organizer.monitor import _judge_display_id
+
+
+class BpcJudgeScoreDetail:
+    def __init__(self, judge_label: str, criteria1: int, criteria2: int, criteria3: int, criteria4: int, weighted_score: float):
+        self.judge_label = judge_label
+        self.criteria1 = criteria1
+        self.criteria2 = criteria2
+        self.criteria3 = criteria3
+        self.criteria4 = criteria4
+        self.weighted_score = weighted_score
 
 
 class BpcLeaderboardItem:
@@ -26,7 +38,7 @@ class BpcLeaderboardItem:
         student_name: str,
         overall_score: float,
         evaluation_count: int,
-        is_eligible: bool,
+        judge_scores: list,
     ):
         self.rank = rank
         self.poster_id = poster_id
@@ -35,7 +47,7 @@ class BpcLeaderboardItem:
         self.student_name = student_name
         self.overall_score = overall_score
         self.evaluation_count = evaluation_count
-        self.is_eligible = is_eligible
+        self.judge_scores = judge_scores
 
 
 def _per_judge_score(ev: BpcEvaluation) -> float:
@@ -62,9 +74,27 @@ def build_bpc_leaderboard(db: Session, category: str | None = None) -> List[BpcL
             .all()
         )
 
-        scores = [_per_judge_score(ev) for ev in submitted_evals]
+        scores = []
+        judge_scores = []
+        judges_map: dict[int, User] = {}
+        for ev in submitted_evals:
+            ws = _per_judge_score(ev)
+            scores.append(ws)
+            if ev.judge_id not in judges_map:
+                u = db.query(User).filter(User.id == ev.judge_id).first()
+                if u:
+                    judges_map[ev.judge_id] = u
+            label = _judge_display_id(judges_map[ev.judge_id]) if ev.judge_id in judges_map else f"J-{ev.judge_id}"
+            judge_scores.append(BpcJudgeScoreDetail(
+                judge_label=label,
+                criteria1=ev.criteria1,
+                criteria2=ev.criteria2,
+                criteria3=ev.criteria3,
+                criteria4=ev.criteria4,
+                weighted_score=round(ws, 4),
+            ))
+
         avg_score = sum(scores) / len(scores) if scores else 0.0
-        is_eligible = len(scores) >= min_judges
 
         items.append(
             BpcLeaderboardItem(
@@ -75,7 +105,7 @@ def build_bpc_leaderboard(db: Session, category: str | None = None) -> List[BpcL
                 student_name=poster.student_name,
                 overall_score=round(avg_score, 4),
                 evaluation_count=len(submitted_evals),
-                is_eligible=is_eligible,
+                judge_scores=judge_scores,
             )
         )
 

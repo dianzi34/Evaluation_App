@@ -135,6 +135,15 @@ export interface LeaderboardEntry {
   judge_scores: JudgeScoreDetail[];
 }
 
+export interface BpcJudgeScoreDetail {
+  judge_label: string;
+  criteria1: number;
+  criteria2: number;
+  criteria3: number;
+  criteria4: number;
+  weighted_score: number;
+}
+
 export interface BpcLeaderboardEntry {
   rank: number;
   poster_id: number;
@@ -143,6 +152,7 @@ export interface BpcLeaderboardEntry {
   student_name: string;
   overall_score: number;
   evaluation_count: number;
+  judge_scores: BpcJudgeScoreDetail[];
 }
 
 export const organizerApi = {

@@ -20,7 +20,7 @@ import { useQuery } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { useState } from 'react';
 import { useHistory } from 'react-router-dom';
-import { organizerApi, type LeaderboardTrackParam, type BpcLeaderboardEntry, type LeaderboardEntry, type JudgeScoreDetail } from '../../api/organizer';
+import { organizerApi, type LeaderboardTrackParam, type BpcLeaderboardEntry, type LeaderboardEntry, type JudgeScoreDetail, type BpcJudgeScoreDetail } from '../../api/organizer';
 import { BackButton } from '../../components/navigation/BackButton';
 import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 
@@ -175,7 +175,9 @@ export const OrganizerLeaderboard: React.FC = () => {
           <IonList>
             {activeLeaderboard.map((entry) => {
               const isExpanded = expandedPosterId === entry.poster_id;
-              const judgeScores: JudgeScoreDetail[] = (entry as LeaderboardEntry).judge_scores ?? [];
+              const judgeScores: JudgeScoreDetail[] = isBpc ? [] : ((entry as LeaderboardEntry).judge_scores ?? []);
+              const bpcJudgeScores: BpcJudgeScoreDetail[] = isBpc ? ((entry as BpcLeaderboardEntry).judge_scores ?? []) : [];
+              const anyScores = isBpc ? bpcJudgeScores.length > 0 : judgeScores.length > 0;
               return (
                 <IonCard key={entry.poster_id}>
                   <IonCardHeader>
@@ -213,7 +215,7 @@ export const OrganizerLeaderboard: React.FC = () => {
                     <p className="text-sm text-gray-600 mt-2">
                       <strong>Evaluations:</strong> {entry.evaluation_count} submitted
                     </p>
-                    {judgeScores.length > 0 && (
+                    {anyScores && (
                       <div className="mt-2">
                         <IonButton
                           size="small"
@@ -224,28 +226,55 @@ export const OrganizerLeaderboard: React.FC = () => {
                         </IonButton>
                         {isExpanded && (
                           <div className="mt-2 overflow-x-auto">
-                            <table className="w-full text-sm border-collapse">
-                              <thead>
-                                <tr className="text-left text-gray-500">
-                                  <th className="py-1 pr-3">Judge</th>
-                                  <th className="py-1 pr-3">C1</th>
-                                  <th className="py-1 pr-3">C2</th>
-                                  <th className="py-1 pr-3">C3</th>
-                                  <th className="py-1">Score</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {judgeScores.map((js, idx) => (
-                                  <tr key={idx} className="border-t border-gray-100">
-                                    <td className="py-1 pr-3">{js.judge_label}</td>
-                                    <td className="py-1 pr-3">{js.criteria1}</td>
-                                    <td className="py-1 pr-3">{js.criteria2 ?? '—'}</td>
-                                    <td className="py-1 pr-3">{js.criteria3}</td>
-                                    <td className="py-1 font-semibold">{js.weighted_score.toFixed(2)}</td>
+                            {isBpc ? (
+                              <table className="w-full text-sm border-collapse">
+                                <thead>
+                                  <tr className="text-left text-gray-500">
+                                    <th className="py-1 pr-3">Judge</th>
+                                    <th className="py-1 pr-3">C1</th>
+                                    <th className="py-1 pr-3">C2</th>
+                                    <th className="py-1 pr-3">C3</th>
+                                    <th className="py-1 pr-3">C4</th>
+                                    <th className="py-1">Score</th>
                                   </tr>
-                                ))}
-                              </tbody>
-                            </table>
+                                </thead>
+                                <tbody>
+                                  {bpcJudgeScores.map((js, idx) => (
+                                    <tr key={idx} className="border-t border-gray-100">
+                                      <td className="py-1 pr-3">{js.judge_label}</td>
+                                      <td className="py-1 pr-3">{js.criteria1}</td>
+                                      <td className="py-1 pr-3">{js.criteria2}</td>
+                                      <td className="py-1 pr-3">{js.criteria3}</td>
+                                      <td className="py-1 pr-3">{js.criteria4}</td>
+                                      <td className="py-1 font-semibold">{js.weighted_score.toFixed(2)}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            ) : (
+                              <table className="w-full text-sm border-collapse">
+                                <thead>
+                                  <tr className="text-left text-gray-500">
+                                    <th className="py-1 pr-3">Judge</th>
+                                    <th className="py-1 pr-3">C1</th>
+                                    <th className="py-1 pr-3">C2</th>
+                                    <th className="py-1 pr-3">C3</th>
+                                    <th className="py-1">Score</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {judgeScores.map((js, idx) => (
+                                    <tr key={idx} className="border-t border-gray-100">
+                                      <td className="py-1 pr-3">{js.judge_label}</td>
+                                      <td className="py-1 pr-3">{js.criteria1}</td>
+                                      <td className="py-1 pr-3">{js.criteria2 ?? '—'}</td>
+                                      <td className="py-1 pr-3">{js.criteria3}</td>
+                                      <td className="py-1 font-semibold">{js.weighted_score.toFixed(2)}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            )}
                           </div>
                         )}
                       </div>
