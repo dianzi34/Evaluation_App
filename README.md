@@ -142,7 +142,7 @@ npm run cap:android
 - Auto-save draft functionality
 - Edit drafts until submission
 - Submit final evaluation (locked after submission)
-- Review submitted evaluations (read-only)
+- Review submitted evaluations
 
 ### Organizer Portal
 - Data import (CSV)
