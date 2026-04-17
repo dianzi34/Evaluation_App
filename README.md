@@ -152,4 +152,4 @@ npm run cap:android
 
 ## Development Timeline
 
-Please see project timeline in the original requirements document.
+See project timeline in the original requirements document.
