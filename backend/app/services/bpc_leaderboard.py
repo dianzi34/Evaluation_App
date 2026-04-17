@@ -15,7 +15,7 @@ from app.models.bpc_evaluation import BpcEvaluation
 from app.models.event_setting import EventSetting
 from app.models.poster import Poster
 from app.models.user import User
-from app.api.organizer.monitor import _judge_display_id
+from app.utils.judge_display import judge_display_id as _judge_display_id
 
 
 class BpcJudgeScoreDetail:

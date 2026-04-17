@@ -11,7 +11,7 @@ from app.models.event_setting import EventSetting
 from app.models.poster import LeaderboardTrack, Poster
 from app.models.user import User
 from app.schemas.organizer import JudgeScoreDetail, LeaderboardItem
-from app.api.organizer.monitor import _judge_display_id
+from app.utils.judge_display import judge_display_id as _judge_display_id
 
 # Shown to organizers when GET /leaderboard is blocked (scoring still open).
 LEADERBOARD_LOCKED_MESSAGE = (
