@@ -5,6 +5,7 @@ import enum
 from app.core.database import Base
 
 
+# Kept for script backwards-compatibility only; no longer enforced on the DB column.
 class PosterCategory(str, enum.Enum):
     AI = "AI"
     WEB_DEVELOPMENT = "Web Development"
@@ -28,7 +29,7 @@ class Poster(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String, nullable=False)
-    category = Column(Enum(PosterCategory, values_callable=lambda x: [e.value for e in x]), nullable=False)
+    category = Column(String, nullable=False)
     leaderboard_track = Column(
         Enum(LeaderboardTrack, values_callable=lambda x: [e.value for e in x], native_enum=False),
         nullable=False,
@@ -37,6 +38,7 @@ class Poster(Base):
     external_slots = Column(Integer, nullable=False, default=3)
     student_slots = Column(Integer, nullable=False, default=2)
     student_name = Column(String, nullable=False)
+    instructor = Column(String, nullable=True)
     qr_code = Column(String, unique=True, nullable=True)  # Optional for now
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())

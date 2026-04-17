@@ -223,6 +223,11 @@ export const JudgeEvaluation: React.FC = () => {
                   <p className="ion-no-margin ion-margin-top text-sm" style={{ opacity: 0.8 }}>
                     <strong>Student:</strong> {poster.student_name}
                   </p>
+                  {poster.instructor && (
+                    <p className="ion-no-margin ion-margin-top text-sm" style={{ opacity: 0.8 }}>
+                      <strong>Instructor:</strong> {poster.instructor}
+                    </p>
+                  )}
                 </>
               ) : (
                 assignedPosters && (

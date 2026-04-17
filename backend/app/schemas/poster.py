@@ -9,6 +9,7 @@ class PosterBase(BaseModel):
     title: str
     category: str
     student_name: str
+    instructor: str | None = None
     leaderboard_track: LeaderboardTrack = Field(
         default=LeaderboardTrack.RESEARCH,
         description="research vs discovery_seeds (Discovery + Seeds awards)",

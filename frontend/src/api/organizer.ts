@@ -31,6 +31,7 @@ export interface Poster {
   title: string;
   category: string;
   student_name: string;
+  instructor?: string | null;
   qr_code: string;
   created_at: string;
 }

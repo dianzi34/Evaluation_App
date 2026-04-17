@@ -9,6 +9,7 @@ export interface Poster {
   title: string;
   category: string;
   student_name: string;
+  instructor?: string | null;
   /** Defaults to research if omitted (older API responses). */
   leaderboard_track?: LeaderboardTrack;
   qr_code: string | null;

@@ -17,6 +17,7 @@ class Settings(BaseSettings):
         "http://localhost:3000",
         "http://localhost:5173",
         "https://frontend-nine-puce-62.vercel.app",
+        "https://work-belly-bacterial-liz.trycloudflare.com",
     ]
 
     class Config:

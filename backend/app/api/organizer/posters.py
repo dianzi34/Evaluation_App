@@ -10,7 +10,7 @@ from app.api.dependencies import get_current_organizer
 from app.core.database import get_db
 from app.models.assignment import Assignment
 from app.models.evaluation import Evaluation
-from app.models.poster import Poster, PosterCategory
+from app.models.poster import Poster
 from app.models.user import User
 from app.schemas.poster import Poster as PosterSchema, PosterCreate, PosterUpdate
 from app.utils.leaderboard_track import coerce_leaderboard_track
@@ -72,14 +72,16 @@ async def upload_posters_csv(
     imported = 0
     errors: list[dict] = []
 
-    valid_categories = {c.value for c in PosterCategory}
-
     from uuid import uuid4
 
     for row_index, row in enumerate(reader, start=2):
         title = (row.get("title") or "").strip()
-        category = (row.get("category") or "").strip()
+        # Normalize: replace comma-separated multi-values with " / "
+        raw_category = (row.get("category") or "").strip().rstrip(" ,")
+        category = ", ".join(part.strip() for part in raw_category.split(",") if part.strip())
+        category = category.replace(", ", " / ")
         student_name = (row.get("student_name") or "").strip()
+        instructor = (row.get("instructor") or "").strip() or None
 
         if not title or not category or not student_name:
             errors.append(
@@ -88,10 +90,6 @@ async def upload_posters_csv(
                     "message": "title, category and student_name are required",
                 }
             )
-            continue
-
-        if category not in valid_categories:
-            errors.append({"row": row_index, "message": f"Invalid category: {category}"})
             continue
 
         track_raw = (row.get("leaderboard_track") or "").strip().lower()
@@ -111,6 +109,7 @@ async def upload_posters_csv(
             title=title,
             category=category,
             student_name=student_name,
+            instructor=instructor,
             leaderboard_track=track_val,
             qr_code=qr_code,
         )
@@ -139,11 +138,10 @@ def update_poster(
 
     if "category" in update_data:
         category_value = (update_data["category"] or "").strip()
-        valid_categories = {c.value for c in PosterCategory}
-        if category_value not in valid_categories:
+        if not category_value:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Invalid category: {category_value}",
+                detail="category cannot be empty",
             )
         db_poster.category = category_value
         update_data.pop("category")

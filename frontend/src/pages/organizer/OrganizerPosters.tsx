@@ -13,8 +13,6 @@ import {
   IonList,
   IonModal,
   IonPage,
-  IonSelect,
-  IonSelectOption,
   IonTitle,
   IonToolbar,
   useIonToast,
@@ -27,44 +25,30 @@ import { organizerApi, Poster } from '../../api/organizer';
 import { BackButton } from '../../components/navigation/BackButton';
 import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 
-const CATEGORIES = [
-  'AI',
-  'Web Development',
-  'Mobile App',
-  'Data Science',
-  'Cybersecurity',
-  'Game Development',
-  'UX/UI Design',
-  'Other',
-];
-
 export const OrganizerPosters: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState<string>('');
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [selectedPoster, setSelectedPoster] = useState<Poster | null>(null);
-  const [formData, setFormData] = useState({ title: '', category: '', student_name: '' });
+  const [formData, setFormData] = useState({ title: '', category: '', student_name: '', instructor: '' });
   const [csvFile, setCsvFile] = useState<File | null>(null);
   const [present] = useIonToast();
   const queryClient = useQueryClient();
   const history = useHistory();
 
-  // Fetch posters with search and filter
   const { data: posters, isLoading } = useQuery({
-    queryKey: ['posters', searchTerm, categoryFilter],
-    queryFn: () => organizerApi.getPosters(searchTerm || undefined, categoryFilter || undefined),
+    queryKey: ['posters', searchTerm],
+    queryFn: () => organizerApi.getPosters(searchTerm || undefined),
   });
 
-  // Create poster mutation
   const createMutation = useMutation({
     mutationFn: organizerApi.createPoster,
     onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ['posters'] });
       await queryClient.refetchQueries({ queryKey: ['posters'] });
       setShowAddModal(false);
-      setFormData({ title: '', category: '', student_name: '' });
+      setFormData({ title: '', category: '', student_name: '', instructor: '' });
       present({ message: 'Poster created successfully', duration: 2000, color: 'success' });
     },
     onError: (error: any) => {
@@ -72,7 +56,6 @@ export const OrganizerPosters: React.FC = () => {
     },
   });
 
-  // Update poster mutation
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: Partial<Poster> }) => organizerApi.updatePoster(id, data),
     onSuccess: async () => {
@@ -80,7 +63,7 @@ export const OrganizerPosters: React.FC = () => {
       await queryClient.refetchQueries({ queryKey: ['posters'] });
       setShowEditModal(false);
       setSelectedPoster(null);
-      setFormData({ title: '', category: '', student_name: '' });
+      setFormData({ title: '', category: '', student_name: '', instructor: '' });
       present({ message: 'Poster updated successfully', duration: 2000, color: 'success' });
     },
     onError: (error: any) => {
@@ -88,7 +71,6 @@ export const OrganizerPosters: React.FC = () => {
     },
   });
 
-  // Delete poster mutation
   const deleteMutation = useMutation({
     mutationFn: organizerApi.deletePoster,
     onSuccess: async () => {
@@ -101,7 +83,6 @@ export const OrganizerPosters: React.FC = () => {
     },
   });
 
-  // CSV upload mutation
   const uploadMutation = useMutation({
     mutationFn: organizerApi.uploadPostersCSV,
     onSuccess: async (data) => {
@@ -121,13 +102,13 @@ export const OrganizerPosters: React.FC = () => {
   });
 
   const handleAdd = () => {
-    setFormData({ title: '', category: '', student_name: '' });
+    setFormData({ title: '', category: '', student_name: '', instructor: '' });
     setShowAddModal(true);
   };
 
   const handleEdit = (poster: Poster) => {
     setSelectedPoster(poster);
-    setFormData({ title: poster.title, category: poster.category, student_name: poster.student_name });
+    setFormData({ title: poster.title, category: poster.category, student_name: poster.student_name, instructor: poster.instructor ?? '' });
     setShowEditModal(true);
   };
 
@@ -164,7 +145,7 @@ export const OrganizerPosters: React.FC = () => {
         </IonToolbar>
       </IonHeader>
       <IonContent className="ion-padding">
-        {/* Search and Filter */}
+        {/* Search */}
         <div className="space-y-4 mb-4">
           <IonItem>
             <IonIcon icon={search} slot="start" />
@@ -173,21 +154,6 @@ export const OrganizerPosters: React.FC = () => {
               value={searchTerm}
               onIonInput={(e) => setSearchTerm(e.detail.value!)}
             />
-          </IonItem>
-          <IonItem>
-            <IonLabel>Category</IonLabel>
-            <IonSelect
-              value={categoryFilter}
-              placeholder="All Categories"
-              onIonChange={(e) => setCategoryFilter(e.detail.value)}
-            >
-              <IonSelectOption value="">All Categories</IonSelectOption>
-              {CATEGORIES.map((cat) => (
-                <IonSelectOption key={cat} value={cat}>
-                  {cat}
-                </IonSelectOption>
-              ))}
-            </IonSelect>
           </IonItem>
         </div>
 
@@ -230,6 +196,11 @@ export const OrganizerPosters: React.FC = () => {
                   <p>
                     <strong>Student:</strong> {poster.student_name}
                   </p>
+                  {poster.instructor && (
+                    <p>
+                      <strong>Instructor:</strong> {poster.instructor}
+                    </p>
+                  )}
                   <p>
                     <strong>QR Code:</strong> {poster.qr_code}
                   </p>
@@ -278,17 +249,11 @@ export const OrganizerPosters: React.FC = () => {
               </IonItem>
               <IonItem>
                 <IonLabel position="stacked">Category *</IonLabel>
-                <IonSelect
+                <IonInput
                   value={formData.category}
-                  onIonChange={(e) => setFormData({ ...formData, category: e.detail.value })}
+                  onIonInput={(e) => setFormData({ ...formData, category: e.detail.value! })}
                   required
-                >
-                  {CATEGORIES.map((cat) => (
-                    <IonSelectOption key={cat} value={cat}>
-                      {cat}
-                    </IonSelectOption>
-                  ))}
-                </IonSelect>
+                />
               </IonItem>
               <IonItem>
                 <IonLabel position="stacked">Student Name *</IonLabel>
@@ -296,6 +261,13 @@ export const OrganizerPosters: React.FC = () => {
                   value={formData.student_name}
                   onIonInput={(e) => setFormData({ ...formData, student_name: e.detail.value! })}
                   required
+                />
+              </IonItem>
+              <IonItem>
+                <IonLabel position="stacked">Instructor</IonLabel>
+                <IonInput
+                  value={formData.instructor}
+                  onIonInput={(e) => setFormData({ ...formData, instructor: e.detail.value! })}
                 />
               </IonItem>
               <IonButton expand="block" type="submit" disabled={createMutation.isPending} className="mt-4">
@@ -328,17 +300,11 @@ export const OrganizerPosters: React.FC = () => {
               </IonItem>
               <IonItem>
                 <IonLabel position="stacked">Category *</IonLabel>
-                <IonSelect
+                <IonInput
                   value={formData.category}
-                  onIonChange={(e) => setFormData({ ...formData, category: e.detail.value })}
+                  onIonInput={(e) => setFormData({ ...formData, category: e.detail.value! })}
                   required
-                >
-                  {CATEGORIES.map((cat) => (
-                    <IonSelectOption key={cat} value={cat}>
-                      {cat}
-                    </IonSelectOption>
-                  ))}
-                </IonSelect>
+                />
               </IonItem>
               <IonItem>
                 <IonLabel position="stacked">Student Name *</IonLabel>
@@ -346,6 +312,13 @@ export const OrganizerPosters: React.FC = () => {
                   value={formData.student_name}
                   onIonInput={(e) => setFormData({ ...formData, student_name: e.detail.value! })}
                   required
+                />
+              </IonItem>
+              <IonItem>
+                <IonLabel position="stacked">Instructor</IonLabel>
+                <IonInput
+                  value={formData.instructor}
+                  onIonInput={(e) => setFormData({ ...formData, instructor: e.detail.value! })}
                 />
               </IonItem>
               <IonButton expand="block" type="submit" disabled={updateMutation.isPending} className="mt-4">
