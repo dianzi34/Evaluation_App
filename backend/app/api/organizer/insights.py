@@ -101,7 +101,17 @@ def get_bpc_leaderboard(
             "student_name": item.student_name,
             "overall_score": item.overall_score,
             "evaluation_count": item.evaluation_count,
-            "is_eligible": item.is_eligible,
+            "judge_scores": [
+                {
+                    "judge_label": js.judge_label,
+                    "criteria1": js.criteria1,
+                    "criteria2": js.criteria2,
+                    "criteria3": js.criteria3,
+                    "criteria4": js.criteria4,
+                    "weighted_score": js.weighted_score,
+                }
+                for js in item.judge_scores
+            ],
         }
         for item in items
     ]
