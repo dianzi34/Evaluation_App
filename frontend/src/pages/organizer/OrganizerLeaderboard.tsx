@@ -1,5 +1,4 @@
 import {
-  IonBadge,
   IonButton,
   IonCard,
   IonCardContent,
@@ -21,7 +20,7 @@ import { useQuery } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { useState } from 'react';
 import { useHistory } from 'react-router-dom';
-import { organizerApi, type LeaderboardTrackParam, type BpcLeaderboardEntry } from '../../api/organizer';
+import { organizerApi, type LeaderboardTrackParam, type BpcLeaderboardEntry, type LeaderboardEntry, type JudgeScoreDetail } from '../../api/organizer';
 import { BackButton } from '../../components/navigation/BackButton';
 import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 
@@ -43,6 +42,7 @@ export const OrganizerLeaderboard: React.FC = () => {
   const history = useHistory();
   const [activeTab, setActiveTab] = useState<ActiveTab>('research');
   const [categoryFilter, setCategoryFilter] = useState<string>('');
+  const [expandedPosterId, setExpandedPosterId] = useState<number | null>(null);
 
   const trackFilter: LeaderboardTrackParam | null =
     activeTab === 'bpc' ? null : activeTab;
@@ -173,10 +173,12 @@ export const OrganizerLeaderboard: React.FC = () => {
           </IonCard>
         ) : leaderboardUnlocked && activeLeaderboard && activeLeaderboard.length > 0 ? (
           <IonList>
-            {activeLeaderboard.map((entry) => (
-              <IonCard key={entry.poster_id}>
-                <IonCardHeader>
-                  <div className="flex items-start justify-between gap-2">
+            {activeLeaderboard.map((entry) => {
+              const isExpanded = expandedPosterId === entry.poster_id;
+              const judgeScores: JudgeScoreDetail[] = (entry as LeaderboardEntry).judge_scores ?? [];
+              return (
+                <IonCard key={entry.poster_id}>
+                  <IonCardHeader>
                     <div className="flex min-w-0 flex-1 items-center gap-2">
                       <span
                         className="shrink-0 text-5xl font-bold leading-none"
@@ -186,43 +188,72 @@ export const OrganizerLeaderboard: React.FC = () => {
                       </span>
                       <IonCardTitle className="hci-poster-title">{entry.title}</IonCardTitle>
                     </div>
-                    {!entry.is_eligible && (
-                      <IonBadge color="medium" className="shrink-0">
-                        Not eligible
-                      </IonBadge>
-                    )}
-                  </div>
-                  <div
-                    className="mt-4 flex items-baseline justify-between gap-3 rounded-lg border-2 border-solid px-4 py-3 text-white"
-                    style={{
-                      borderColor: 'var(--hci-button-red)',
-                      background: 'var(--hci-button-red)',
-                    }}
-                  >
-                    <span className="shrink-0 text-left text-xs font-semibold uppercase tracking-wider text-white/90">
-                      Final score
-                    </span>
-                    <span
-                      className="text-4xl font-bold tabular-nums leading-none tracking-tight text-white"
-                      aria-label={`Final score ${entry.overall_score.toFixed(2)}`}
+                    <div
+                      className="mt-4 flex items-baseline justify-between gap-3 rounded-lg border-2 border-solid px-4 py-3 text-white"
+                      style={{
+                        borderColor: 'var(--hci-button-red)',
+                        background: 'var(--hci-button-red)',
+                      }}
                     >
-                      {entry.overall_score.toFixed(2)}
-                    </span>
-                  </div>
-                </IonCardHeader>
-                <IonCardContent>
-                  <p>
-                    <strong>Category:</strong> {entry.category}
-                  </p>
-                  <p>
-                    <strong>Student:</strong> {entry.student_name}
-                  </p>
-                  <p className="text-sm text-gray-600 mt-2">
-                    <strong>Evaluations:</strong> {entry.evaluation_count} submitted
-                  </p>
-                </IonCardContent>
-              </IonCard>
-            ))}
+                      <span className="shrink-0 text-left text-xs font-semibold uppercase tracking-wider text-white/90">
+                        Final score
+                      </span>
+                      <span
+                        className="text-4xl font-bold tabular-nums leading-none tracking-tight text-white"
+                        aria-label={`Final score ${entry.overall_score.toFixed(2)}`}
+                      >
+                        {entry.overall_score.toFixed(2)}
+                      </span>
+                    </div>
+                  </IonCardHeader>
+                  <IonCardContent>
+                    <p><strong>Poster ID:</strong> {entry.poster_id}</p>
+                    <p><strong>Category:</strong> {entry.category}</p>
+                    <p><strong>Student:</strong> {entry.student_name}</p>
+                    <p className="text-sm text-gray-600 mt-2">
+                      <strong>Evaluations:</strong> {entry.evaluation_count} submitted
+                    </p>
+                    {judgeScores.length > 0 && (
+                      <div className="mt-2">
+                        <IonButton
+                          size="small"
+                          fill="outline"
+                          onClick={() => setExpandedPosterId(isExpanded ? null : entry.poster_id)}
+                        >
+                          {isExpanded ? 'Hide Details' : 'Details'}
+                        </IonButton>
+                        {isExpanded && (
+                          <div className="mt-2 overflow-x-auto">
+                            <table className="w-full text-sm border-collapse">
+                              <thead>
+                                <tr className="text-left text-gray-500">
+                                  <th className="py-1 pr-3">Judge</th>
+                                  <th className="py-1 pr-3">C1</th>
+                                  <th className="py-1 pr-3">C2</th>
+                                  <th className="py-1 pr-3">C3</th>
+                                  <th className="py-1">Score</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {judgeScores.map((js, idx) => (
+                                  <tr key={idx} className="border-t border-gray-100">
+                                    <td className="py-1 pr-3">J{js.judge_id}</td>
+                                    <td className="py-1 pr-3">{js.criteria1}</td>
+                                    <td className="py-1 pr-3">{js.criteria2 ?? '—'}</td>
+                                    <td className="py-1 pr-3">{js.criteria3}</td>
+                                    <td className="py-1 font-semibold">{js.weighted_score.toFixed(2)}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </IonCardContent>
+                </IonCard>
+              );
+            })}
           </IonList>
         ) : leaderboardUnlocked ? (
           <IonCard>

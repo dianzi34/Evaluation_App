@@ -103,8 +103,6 @@ def export_leaderboard_csv(
             "student_name",
             "overall_score",
             "evaluation_count",
-            "is_eligible",
-            "status",
         ]
     )
     for row in items:
@@ -118,8 +116,6 @@ def export_leaderboard_csv(
                 row.student_name,
                 row.overall_score,
                 row.evaluation_count,
-                row.is_eligible,
-                row.status,
             ]
         )
     data = buf.getvalue()

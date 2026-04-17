@@ -17,6 +17,14 @@ class ProgressItem(BaseModel):
         from_attributes = True
 
 
+class JudgeScoreDetail(BaseModel):
+    judge_id: int
+    criteria1: int
+    criteria2: int | None
+    criteria3: int
+    weighted_score: float
+
+
 class LeaderboardItem(BaseModel):
     """GET /organizer/leaderboard 单条返回项（按 track 筛选；资格来自 event_settings.min_*）"""
     rank: int
@@ -26,8 +34,7 @@ class LeaderboardItem(BaseModel):
     student_name: str
     overall_score: float
     evaluation_count: int
-    is_eligible: bool
-    status: Literal["completed", "in_progress"]
+    judge_scores: list[JudgeScoreDetail] = []
 
     class Config:
         from_attributes = True

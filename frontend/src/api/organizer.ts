@@ -116,6 +116,14 @@ export interface LiveSessionState {
 
 export type LeaderboardTrackParam = 'research' | 'discovery_seeds';
 
+export interface JudgeScoreDetail {
+  judge_id: number;
+  criteria1: number;
+  criteria2: number | null;
+  criteria3: number;
+  weighted_score: number;
+}
+
 export interface LeaderboardEntry {
   rank: number;
   poster_id: number;
@@ -124,8 +132,7 @@ export interface LeaderboardEntry {
   student_name: string;
   overall_score: number;
   evaluation_count: number;
-  is_eligible: boolean;
-  status: 'completed' | 'in_progress';
+  judge_scores: JudgeScoreDetail[];
 }
 
 export interface BpcLeaderboardEntry {
@@ -136,7 +143,6 @@ export interface BpcLeaderboardEntry {
   student_name: string;
   overall_score: number;
   evaluation_count: number;
-  is_eligible: boolean;
 }
 
 export const organizerApi = {

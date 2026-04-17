@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import List, Literal
+from typing import List
 
 from sqlalchemy.orm import Session, joinedload
 
@@ -10,7 +10,7 @@ from app.models.evaluation import Evaluation
 from app.models.event_setting import EventSetting
 from app.models.poster import LeaderboardTrack, Poster
 from app.models.user import User
-from app.schemas.organizer import LeaderboardItem
+from app.schemas.organizer import JudgeScoreDetail, LeaderboardItem
 
 # Shown to organizers when GET /leaderboard is blocked (scoring still open).
 LEADERBOARD_LOCKED_MESSAGE = (
@@ -68,17 +68,22 @@ def build_leaderboard_items(
         )
 
         scores: List[float] = []
+        judge_scores: List[JudgeScoreDetail] = []
 
         for ev in submitted_evals:
             if track == "research" and ev.criteria2 is None:
                 continue
-            scores.append(_per_judge_weighted_score(ev.criteria1, ev.criteria2, ev.criteria3, track))
+            ws = _per_judge_weighted_score(ev.criteria1, ev.criteria2, ev.criteria3, track)
+            scores.append(ws)
+            judge_scores.append(JudgeScoreDetail(
+                judge_id=ev.judge_id,
+                criteria1=ev.criteria1,
+                criteria2=ev.criteria2,
+                criteria3=ev.criteria3,
+                weighted_score=round(ws, 4),
+            ))
 
         avg_score = sum(scores) / len(scores) if scores else 0.0
-        is_eligible = len(scores) >= min_judges
-        eval_status: Literal["completed", "in_progress"] = (
-            "completed" if is_eligible else "in_progress"
-        )
 
         items.append(
             LeaderboardItem(
@@ -91,8 +96,7 @@ def build_leaderboard_items(
                 student_name=poster.student_name,
                 overall_score=round(avg_score, 4),
                 evaluation_count=len(submitted_evals),
-                is_eligible=is_eligible,
-                status=eval_status,
+                judge_scores=judge_scores,
             )
         )
 
