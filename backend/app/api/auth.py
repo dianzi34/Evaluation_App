@@ -6,7 +6,8 @@ from app.core.database import get_db
 from app.core.security import verify_password, create_access_token
 from app.core.config import settings
 from app.models.user import User
-from app.schemas.auth import LoginRequest, Token
+from app.models.organizer_user import OrganizerUser
+from app.schemas.auth import LoginRequest, OrganizerLoginRequest, Token
 
 router = APIRouter()
 
@@ -52,6 +53,46 @@ def login(credentials: LoginRequest, db: Session = Depends(get_db)):
         "token_type": "bearer",
         "user_id": user.id,
         "role": user.role.value,
+    }
+
+
+@router.post("/organizer-login", response_model=Token)
+def organizer_login(credentials: OrganizerLoginRequest, db: Session = Depends(get_db)):
+    username_norm = (credentials.username or "").strip().lower()
+    password_plain = (credentials.password or "").strip()
+    org_user = db.query(OrganizerUser).filter(
+        func.lower(OrganizerUser.username) == username_norm
+    ).first()
+
+    if not org_user or not verify_password(password_plain, org_user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect username or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    user = org_user.user
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Inactive user",
+        )
+
+    access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    access_token = create_access_token(
+        data={
+            "sub": str(user.id),
+            "role": user.role.value,
+            "organizer_username": org_user.username,
+        },
+        expires_delta=access_token_expires,
+    )
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user_id": user.id,
+        "role": user.role.value,
+        "username": org_user.username,
     }
 
 

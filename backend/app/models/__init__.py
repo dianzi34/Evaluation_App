@@ -7,6 +7,7 @@ from app.models.event_setting import EventSetting
 from app.models.gap_pool import GapPool
 from app.models.in_app_message import InAppMessage, MessageReceipt
 from app.models.bpc_evaluation import BpcEvaluation
+from app.models.organizer_user import OrganizerUser
 
 __all__ = [
     "User",
@@ -23,5 +24,6 @@ __all__ = [
     "InAppMessage",
     "MessageReceipt",
     "BpcEvaluation",
+    "OrganizerUser",
 ]
 

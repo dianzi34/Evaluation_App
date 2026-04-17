@@ -11,6 +11,12 @@ export interface LoginResponse {
   token_type: string;
   user_id: number;
   role: 'judge' | 'organizer';
+  username?: string;
+}
+
+export interface OrganizerLoginRequest {
+  username: string;
+  password: string;
 }
 
 export interface CheckinRequest {
@@ -33,6 +39,11 @@ const publicClient = axios.create({
 export const authApi = {
   login: async (credentials: LoginRequest): Promise<LoginResponse> => {
     const response = await apiClient.post<LoginResponse>('/auth/login', credentials);
+    return response.data;
+  },
+
+  organizerLogin: async (credentials: OrganizerLoginRequest): Promise<LoginResponse> => {
+    const response = await apiClient.post<LoginResponse>('/auth/organizer-login', credentials);
     return response.data;
   },
 

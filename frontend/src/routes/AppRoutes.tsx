@@ -1,5 +1,6 @@
 import { Route } from 'react-router-dom';
 import { LoginPage } from '../pages/auth/LoginPage';
+import { OrganizerLoginPage } from '../pages/auth/OrganizerLoginPage';
 import { CheckinPage } from '../pages/auth/CheckinPage';
 import { QrLoginPage } from '../pages/auth/QrLoginPage';
 import { JudgeDashboard } from '../pages/judge/JudgeDashboard';
@@ -19,6 +20,7 @@ export const AppRoutes = () => {
     <>
       {/* Public Routes */}
       <Route exact path="/login" component={LoginPage} />
+      <Route exact path="/organizer-login" component={OrganizerLoginPage} />
       <Route exact path="/checkin" component={CheckinPage} />
       <Route exact path="/qr-login" component={QrLoginPage} />
 

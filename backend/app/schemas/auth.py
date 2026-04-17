@@ -1,3 +1,4 @@
+from typing import Optional
 from pydantic import BaseModel, Field
 
 
@@ -8,9 +9,15 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class OrganizerLoginRequest(BaseModel):
+    username: str = Field(..., min_length=1, max_length=100)
+    password: str
+
+
 class Token(BaseModel):
     access_token: str
     token_type: str
     user_id: int
     role: str
+    username: Optional[str] = None
 
