@@ -11,6 +11,7 @@ from app.models.event_setting import EventSetting
 from app.models.poster import LeaderboardTrack, Poster
 from app.models.user import User
 from app.schemas.organizer import JudgeScoreDetail, LeaderboardItem
+from app.api.organizer.monitor import _judge_display_id
 
 # Shown to organizers when GET /leaderboard is blocked (scoring still open).
 LEADERBOARD_LOCKED_MESSAGE = (
@@ -70,13 +71,19 @@ def build_leaderboard_items(
         scores: List[float] = []
         judge_scores: List[JudgeScoreDetail] = []
 
+        judges_map: dict[int, User] = {}
         for ev in submitted_evals:
             if track == "research" and ev.criteria2 is None:
                 continue
             ws = _per_judge_weighted_score(ev.criteria1, ev.criteria2, ev.criteria3, track)
             scores.append(ws)
+            if ev.judge_id not in judges_map:
+                u = db.query(User).filter(User.id == ev.judge_id).first()
+                if u:
+                    judges_map[ev.judge_id] = u
+            label = _judge_display_id(judges_map[ev.judge_id]) if ev.judge_id in judges_map else f"J-{ev.judge_id}"
             judge_scores.append(JudgeScoreDetail(
-                judge_id=ev.judge_id,
+                judge_label=label,
                 criteria1=ev.criteria1,
                 criteria2=ev.criteria2,
                 criteria3=ev.criteria3,

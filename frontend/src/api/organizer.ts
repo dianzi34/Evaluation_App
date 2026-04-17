@@ -117,7 +117,7 @@ export interface LiveSessionState {
 export type LeaderboardTrackParam = 'research' | 'discovery_seeds';
 
 export interface JudgeScoreDetail {
-  judge_id: number;
+  judge_label: string;
   criteria1: number;
   criteria2: number | null;
   criteria3: number;

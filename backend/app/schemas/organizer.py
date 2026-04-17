@@ -18,7 +18,7 @@ class ProgressItem(BaseModel):
 
 
 class JudgeScoreDetail(BaseModel):
-    judge_id: int
+    judge_label: str
     criteria1: int
     criteria2: int | None
     criteria3: int

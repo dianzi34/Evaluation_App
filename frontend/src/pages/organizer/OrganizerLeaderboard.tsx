@@ -237,7 +237,7 @@ export const OrganizerLeaderboard: React.FC = () => {
                               <tbody>
                                 {judgeScores.map((js, idx) => (
                                   <tr key={idx} className="border-t border-gray-100">
-                                    <td className="py-1 pr-3">J{js.judge_id}</td>
+                                    <td className="py-1 pr-3">{js.judge_label}</td>
                                     <td className="py-1 pr-3">{js.criteria1}</td>
                                     <td className="py-1 pr-3">{js.criteria2 ?? '—'}</td>
                                     <td className="py-1 pr-3">{js.criteria3}</td>
