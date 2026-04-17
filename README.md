@@ -27,7 +27,7 @@ HCI_26 project to design an evaluation app for showcase event at Silicon Valley 
 
 ```
 Evaluation_App/
-├── frontend/          # React + Ionic frontend
+├── frontend/          # React and Ionic frontend
 │   ├── src/
 │   │   ├── api/      # API client functions
 │   │   ├── components/  # Reusable components
