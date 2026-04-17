@@ -130,7 +130,7 @@ npm run cap:ios
 ```bash
 cd frontend
 npm run cap:sync
-npm run cap:android
+npm run cap:androidd
 ```
 
 ## Features
