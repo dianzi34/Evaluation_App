@@ -105,7 +105,7 @@ async def upload_posters_csv(
             continue
 
         qr_code = str(uuid4())
-        db_poster = Poster(
+        poster_kwargs: dict = dict(
             title=title,
             category=category,
             student_name=student_name,
@@ -113,6 +113,13 @@ async def upload_posters_csv(
             leaderboard_track=track_val,
             qr_code=qr_code,
         )
+        raw_id = (row.get("id") or "").strip()
+        if raw_id:
+            try:
+                poster_kwargs["id"] = int(raw_id)
+            except ValueError:
+                pass
+        db_poster = Poster(**poster_kwargs)
         db.add(db_poster)
         imported += 1
 
