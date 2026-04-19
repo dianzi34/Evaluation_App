@@ -114,6 +114,14 @@ export const JudgeEvaluation: React.FC = () => {
     existingEvaluation?.submitted_at,
   ]);
 
+  // Best-effort: warn on accidental close/refresh while evaluation is unsaved
+  useEffect(() => {
+    if (existingEvaluation?.submitted_at) return;
+    const handler = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [existingEvaluation?.submitted_at]);
+
   const submitMutation = useMutation({
     mutationFn: () =>
       judgeApi.submitEvaluation(Number(posterId), {

@@ -117,6 +117,14 @@ export const JudgeBpcEvaluation: React.FC = () => {
     return () => clearTimeout(timer);
   }, [criteria1, criteria2, criteria3, criteria4, posterId, existingEval?.submitted_at]);
 
+  // Best-effort: warn on accidental close/refresh while BPC evaluation is unsaved
+  useEffect(() => {
+    if (existingEval?.submitted_at) return;
+    const handler = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [existingEval?.submitted_at]);
+
   const submitMutation = useMutation({
     mutationFn: () =>
       judgeApi.submitBpcEvaluation(Number(posterId), { criteria1, criteria2, criteria3, criteria4 }),
