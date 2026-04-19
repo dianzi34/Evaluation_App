@@ -38,8 +38,14 @@ export const OrganizerPosters: React.FC = () => {
   const history = useHistory();
 
   const { data: posters, isLoading } = useQuery({
-    queryKey: ['posters', searchTerm],
-    queryFn: () => organizerApi.getPosters(searchTerm || undefined),
+    queryKey: ['posters'],
+    queryFn: () => organizerApi.getPosters(),
+  });
+
+  const filteredPosters = (posters ?? []).filter((p) => {
+    if (!searchTerm) return true;
+    const term = searchTerm.toLowerCase();
+    return p.title.toLowerCase().includes(term) || p.student_name.toLowerCase().includes(term);
   });
 
   const createMutation = useMutation({
@@ -175,19 +181,19 @@ export const OrganizerPosters: React.FC = () => {
 
         {/* Total count */}
         <p className="text-gray-600 mb-2">
-          Total: {isLoading ? '—' : (posters ?? []).length} poster{(posters ?? []).length === 1 ? '' : 's'}
+          Total: {isLoading ? '—' : filteredPosters.length} poster{filteredPosters.length === 1 ? '' : 's'}
         </p>
 
         {/* Poster List */}
         {isLoading ? (
           <p>Loading posters...</p>
-        ) : posters && posters.length > 0 ? (
+        ) : filteredPosters.length > 0 ? (
           <IonList>
-            {posters.map((poster) => (
+            {filteredPosters.map((poster) => (
               <IonCard key={poster.id}>
-                <IonCardHeader>
-                  <IonCardTitle className="hci-poster-title">{poster.title}</IonCardTitle>
-                  <p style={{ fontSize: 13, color: '#6b7280', margin: '2px 0 0' }}>Poster #{poster.id}</p>
+                <IonCardHeader style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                  <IonCardTitle className="hci-poster-title" style={{ flex: 1 }}>{poster.title}</IonCardTitle>
+                  <span style={{ fontSize: 15, color: '#c0392b', fontWeight: 700, whiteSpace: 'nowrap', marginLeft: 12 }}>#{poster.id}</span>
                 </IonCardHeader>
                 <IonCardContent>
                   <p>
@@ -201,9 +207,6 @@ export const OrganizerPosters: React.FC = () => {
                       <strong>Instructor:</strong> {poster.instructor}
                     </p>
                   )}
-                  <p>
-                    <strong>QR Code:</strong> {poster.qr_code}
-                  </p>
                   <div className="flex gap-2 mt-4">
                     <IonButton size="small" onClick={() => handleEdit(poster)}>
                       <IonIcon icon={create} slot="start" />
@@ -221,7 +224,7 @@ export const OrganizerPosters: React.FC = () => {
         ) : (
           <IonCard>
             <IonCardContent>
-              <p className="text-center text-gray-500">No posters found</p>
+              <p className="text-center text-gray-500">{searchTerm ? 'No posters match your search' : 'No posters found'}</p>
             </IonCardContent>
           </IonCard>
         )}
