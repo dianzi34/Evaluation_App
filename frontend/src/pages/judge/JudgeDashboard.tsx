@@ -80,8 +80,14 @@ export const JudgeDashboard: React.FC = () => {
   }, [posters, tasksSummary]);
 
   const handleLogout = () => {
-    logout();
-    history.push('/login');
+    presentAlert({
+      header: 'Sign out?',
+      message: 'You will need to scan the QR code again to log back in.',
+      buttons: [
+        { text: 'Cancel', role: 'cancel', cssClass: 'alert-button-primary' },
+        { text: 'Sign out', role: 'destructive', cssClass: 'alert-button-secondary', handler: () => { logout(); history.push('/login'); } },
+      ],
+    });
   };
 
   const handleCheckin = async () => {

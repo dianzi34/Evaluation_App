@@ -9,6 +9,7 @@ import {
   IonPage,
   IonTitle,
   IonToolbar,
+  useIonAlert,
 } from '@ionic/react';
 import { useHistory } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
@@ -18,10 +19,17 @@ import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 export const OrganizerDashboard: React.FC = () => {
   const history = useHistory();
   const { logout } = useAuthStore();
+  const [presentAlert] = useIonAlert();
 
   const handleLogout = () => {
-    logout();
-    history.push('/login');
+    presentAlert({
+      header: 'Sign out?',
+      message: 'You will be redirected to the login page.',
+      buttons: [
+        { text: 'Cancel', role: 'cancel', cssClass: 'alert-button-primary' },
+        { text: 'Sign out', role: 'destructive', cssClass: 'alert-button-secondary', handler: () => { logout(); history.push('/login'); } },
+      ],
+    });
   };
 
   return (
