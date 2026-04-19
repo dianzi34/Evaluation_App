@@ -35,6 +35,7 @@ export const JudgeEvaluation: React.FC = () => {
   const [comments, setComments] = useState('');
   const [guideModalOpen, setGuideModalOpen] = useState(false);
   const [showBpcPrompt, setShowBpcPrompt] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
 
   const {
     data: evalDetail,
@@ -114,13 +115,14 @@ export const JudgeEvaluation: React.FC = () => {
     existingEvaluation?.submitted_at,
   ]);
 
-  // Best-effort: warn on accidental close/refresh while evaluation is unsaved
+  // Best-effort: warn only when user has actually made unsaved changes
+  const isSubmitted = !!existingEvaluation?.submitted_at;
   useEffect(() => {
-    if (existingEvaluation?.submitted_at) return;
+    if (!isDirty || isSubmitted) return;
     const handler = (e: BeforeUnloadEvent) => { e.preventDefault(); };
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
-  }, [existingEvaluation?.submitted_at]);
+  }, [isDirty, isSubmitted]);
 
   const submitMutation = useMutation({
     mutationFn: () =>
@@ -131,6 +133,7 @@ export const JudgeEvaluation: React.FC = () => {
         comments,
       }),
     onSuccess: (data) => {
+      setIsDirty(false);
       queryClient.invalidateQueries({ queryKey: ['evaluation', posterId] });
       queryClient.invalidateQueries({ queryKey: ['judge-tasks-summary'] });
       queryClient.invalidateQueries({ queryKey: ['judge-posters'] });
@@ -287,8 +290,8 @@ export const JudgeEvaluation: React.FC = () => {
                 pin
                 snaps
                 value={criteria1}
-                onIonInput={(e) => setCriteria1(e.detail.value as number)}
-                onIonChange={(e) => setCriteria1(e.detail.value as number)}
+                onIonInput={(e) => { setCriteria1(e.detail.value as number); setIsDirty(true); }}
+                onIonChange={(e) => { setCriteria1(e.detail.value as number); setIsDirty(true); }}
               />
             </div>
 
@@ -303,8 +306,8 @@ export const JudgeEvaluation: React.FC = () => {
                   pin
                   snaps
                   value={criteria2}
-                  onIonInput={(e) => setCriteria2(e.detail.value as number)}
-                  onIonChange={(e) => setCriteria2(e.detail.value as number)}
+                  onIonInput={(e) => { setCriteria2(e.detail.value as number); setIsDirty(true); }}
+                  onIonChange={(e) => { setCriteria2(e.detail.value as number); setIsDirty(true); }}
                 />
               </div>
             )}
@@ -321,8 +324,8 @@ export const JudgeEvaluation: React.FC = () => {
                 pin
                 snaps
                 value={criteria3}
-                onIonInput={(e) => setCriteria3(e.detail.value as number)}
-                onIonChange={(e) => setCriteria3(e.detail.value as number)}
+                onIonInput={(e) => { setCriteria3(e.detail.value as number); setIsDirty(true); }}
+                onIonChange={(e) => { setCriteria3(e.detail.value as number); setIsDirty(true); }}
               />
             </div>
 
@@ -332,7 +335,7 @@ export const JudgeEvaluation: React.FC = () => {
                 <IonTextarea
                   className="hci-judge-comments-textarea"
                   value={comments}
-                  onIonInput={(e) => setComments(e.detail.value!)}
+                  onIonInput={(e) => { setComments(e.detail.value!); setIsDirty(true); }}
                   rows={4}
                 />
               </div>

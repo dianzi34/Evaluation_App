@@ -73,6 +73,7 @@ export const JudgeBpcEvaluation: React.FC = () => {
   const [criteria2, setCriteria2] = useState(0);
   const [criteria3, setCriteria3] = useState(0);
   const [criteria4, setCriteria4] = useState(0);
+  const [isDirty, setIsDirty] = useState(false);
 
   const setters = [setCriteria1, setCriteria2, setCriteria3, setCriteria4];
   const values = [criteria1, criteria2, criteria3, criteria4];
@@ -117,18 +118,19 @@ export const JudgeBpcEvaluation: React.FC = () => {
     return () => clearTimeout(timer);
   }, [criteria1, criteria2, criteria3, criteria4, posterId, existingEval?.submitted_at]);
 
-  // Best-effort: warn on accidental close/refresh while BPC evaluation is unsaved
+  // Best-effort: warn only when user has actually made unsaved changes
   useEffect(() => {
-    if (existingEval?.submitted_at) return;
+    if (!isDirty || existingEval?.submitted_at) return;
     const handler = (e: BeforeUnloadEvent) => { e.preventDefault(); };
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
-  }, [existingEval?.submitted_at]);
+  }, [isDirty, existingEval?.submitted_at]);
 
   const submitMutation = useMutation({
     mutationFn: () =>
       judgeApi.submitBpcEvaluation(Number(posterId), { criteria1, criteria2, criteria3, criteria4 }),
     onSuccess: (data) => {
+      setIsDirty(false);
       queryClient.invalidateQueries({ queryKey: ['bpc-evaluation', posterId] });
       queryClient.invalidateQueries({ queryKey: ['judge-posters'] });
       present({
@@ -213,8 +215,8 @@ export const JudgeBpcEvaluation: React.FC = () => {
                 pin
                 snaps
                 value={values[idx]}
-                onIonInput={(e) => setters[idx](e.detail.value as number)}
-                onIonChange={(e) => setters[idx](e.detail.value as number)}
+                onIonInput={(e) => { setters[idx](e.detail.value as number); setIsDirty(true); }}
+                onIonChange={(e) => { setters[idx](e.detail.value as number); setIsDirty(true); }}
               />
             </div>
           ))}
