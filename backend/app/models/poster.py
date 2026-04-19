@@ -35,8 +35,8 @@ class Poster(Base):
         nullable=False,
         default=LeaderboardTrack.RESEARCH,
     )
-    external_slots = Column(Integer, nullable=False, default=3)
-    student_slots = Column(Integer, nullable=False, default=2)
+    external_slots = Column(Integer, nullable=False, default=5)
+    student_slots = Column(Integer, nullable=False, default=0)
     student_name = Column(String, nullable=False)
     instructor = Column(String, nullable=True)
     qr_code = Column(String, unique=True, nullable=True)  # Optional for now
