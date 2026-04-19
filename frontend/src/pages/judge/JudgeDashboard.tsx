@@ -112,9 +112,6 @@ export const JudgeDashboard: React.FC = () => {
         <EventBrandToolbar />
         <IonToolbar>
           <IonTitle>My Assigned Posters</IonTitle>
-          <IonButton slot="end" onClick={handleLogout}>
-            Logout
-          </IonButton>
         </IonToolbar>
       </IonHeader>
       <IonContent className="ion-padding">
@@ -249,6 +246,11 @@ export const JudgeDashboard: React.FC = () => {
             )}
           </div>
         )}
+        <div className="ion-padding-top ion-margin-top" style={{ textAlign: 'center' }}>
+          <IonButton fill="clear" color="medium" size="small" onClick={handleLogout}>
+            Sign out
+          </IonButton>
+        </div>
       </IonContent>
     </IonPage>
   );
