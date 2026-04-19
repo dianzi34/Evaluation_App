@@ -44,7 +44,7 @@ def login(credentials: LoginRequest, db: Session = Depends(get_db)):
             detail="Inactive user",
         )
     
-    access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    access_token_expires = timedelta(hours=settings.JWT_EXPIRY_HOURS)
     access_token = create_access_token(
         data={"sub": str(user.id), "role": user.role.value}, expires_delta=access_token_expires
     )
@@ -78,7 +78,7 @@ def organizer_login(credentials: OrganizerLoginRequest, db: Session = Depends(ge
             detail="Inactive user",
         )
 
-    access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    access_token_expires = timedelta(hours=settings.JWT_EXPIRY_HOURS)
     access_token = create_access_token(
         data={
             "sub": str(user.id),
@@ -139,7 +139,8 @@ def qr_login(token: str = Query(...), db: Session = Depends(get_db)):
         )
 
     access_token = create_access_token(
-        data={"sub": str(user.id), "role": user.role.value}
+        data={"sub": str(user.id), "role": user.role.value},
+        expires_delta=timedelta(hours=settings.JWT_EXPIRY_HOURS),
     )
     return {
         "access_token": access_token,
