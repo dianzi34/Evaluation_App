@@ -38,8 +38,14 @@ export const OrganizerPosters: React.FC = () => {
   const history = useHistory();
 
   const { data: posters, isLoading } = useQuery({
-    queryKey: ['posters', searchTerm],
-    queryFn: () => organizerApi.getPosters(searchTerm || undefined),
+    queryKey: ['posters'],
+    queryFn: () => organizerApi.getPosters(),
+  });
+
+  const filteredPosters = (posters ?? []).filter((p) => {
+    if (!searchTerm) return true;
+    const term = searchTerm.toLowerCase();
+    return p.title.toLowerCase().includes(term) || p.student_name.toLowerCase().includes(term);
   });
 
   const createMutation = useMutation({
@@ -175,53 +181,58 @@ export const OrganizerPosters: React.FC = () => {
 
         {/* Total count */}
         <p className="text-gray-600 mb-2">
-          Total: {isLoading ? '—' : (posters ?? []).length} poster{(posters ?? []).length === 1 ? '' : 's'}
+          Total: {isLoading ? '—' : filteredPosters.length} poster{filteredPosters.length === 1 ? '' : 's'}
         </p>
 
         {/* Poster List */}
         {isLoading ? (
           <p>Loading posters...</p>
-        ) : posters && posters.length > 0 ? (
+        ) : filteredPosters.length > 0 ? (
           <IonList>
-            {posters.map((poster) => (
+            {filteredPosters.map((poster) => (
               <IonCard key={poster.id}>
-                <IonCardHeader>
-                  <IonCardTitle className="hci-poster-title">{poster.title}</IonCardTitle>
-                  <p style={{ fontSize: 13, color: '#6b7280', margin: '2px 0 0' }}>Poster #{poster.id}</p>
-                </IonCardHeader>
-                <IonCardContent>
-                  <p>
-                    <strong>Category:</strong> {poster.category}
-                  </p>
-                  <p>
-                    <strong>Student:</strong> {poster.student_name}
-                  </p>
-                  {poster.instructor && (
-                    <p>
-                      <strong>Instructor:</strong> {poster.instructor}
-                    </p>
-                  )}
-                  <p>
-                    <strong>QR Code:</strong> {poster.qr_code}
-                  </p>
-                  <div className="flex gap-2 mt-4">
-                    <IonButton size="small" onClick={() => handleEdit(poster)}>
-                      <IonIcon icon={create} slot="start" />
-                      Edit
-                    </IonButton>
-                    <IonButton size="small" color="danger" onClick={() => handleDelete(poster)}>
-                      <IonIcon icon={trash} slot="start" />
-                      Delete
-                    </IonButton>
+                <div style={{ display: 'flex', alignItems: 'center' }}>
+                  <div style={{ flex: 1 }}>
+                    <IonCardHeader>
+                      <IonCardTitle className="hci-poster-title" style={{ textAlign: 'left' }}>{poster.title}</IonCardTitle>
+                    </IonCardHeader>
+                    <IonCardContent>
+                      <p><strong>Category:</strong> {poster.category}</p>
+                      <p><strong>Student:</strong> {poster.student_name}</p>
+                      {poster.instructor && (
+                        <p><strong>Instructor:</strong> {poster.instructor}</p>
+                      )}
+                      <div className="flex gap-2 mt-4">
+                        <IonButton size="small" onClick={() => handleEdit(poster)}>
+                          <IonIcon icon={create} slot="start" />
+                          Edit
+                        </IonButton>
+                        <IonButton size="small" color="danger" onClick={() => handleDelete(poster)}>
+                          <IonIcon icon={trash} slot="start" />
+                          Delete
+                        </IonButton>
+                      </div>
+                    </IonCardContent>
                   </div>
-                </IonCardContent>
+                  <div style={{ padding: '16px', flexShrink: 0 }}>
+                    <div style={{
+                      width: 64, height: 64, borderRadius: '50%',
+                      backgroundColor: '#c0392b',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      color: 'white', fontSize: 26, fontWeight: 800,
+                      userSelect: 'text',
+                    }}>
+                      {poster.id}
+                    </div>
+                  </div>
+                </div>
               </IonCard>
             ))}
           </IonList>
         ) : (
           <IonCard>
             <IonCardContent>
-              <p className="text-center text-gray-500">No posters found</p>
+              <p className="text-center text-gray-500">{searchTerm ? 'No posters match your search' : 'No posters found'}</p>
             </IonCardContent>
           </IonCard>
         )}
