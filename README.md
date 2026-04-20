@@ -51,7 +51,7 @@ Evaluation_App/
 - Node.js 18+
 - Python 3.10+
 - PostgreSQL 15+
-- Docker (optional, for local DB)
+- Docker (optional, for local DB
 
 ### Backend Setup
 
