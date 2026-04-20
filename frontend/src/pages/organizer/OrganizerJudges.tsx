@@ -20,7 +20,7 @@ import {
   useIonToast,
 } from '@ionic/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { add, create, search, trash, cloudUpload, refreshOutline, bugOutline, qrCode, exitOutline } from 'ionicons/icons';
+import { add, create, search, trash, cloudUpload, bugOutline, qrCode, exitOutline } from 'ionicons/icons';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useHistory, useLocation } from 'react-router-dom';
@@ -278,7 +278,6 @@ export const OrganizerJudges: React.FC = () => {
   const {
     data: assignmentsData,
     isLoading: assignmentsLoading,
-    refetch: refetchAssignments,
   } = useQuery({
     queryKey: ['organizer', 'assignments'],
     queryFn: () => organizerApi.getAssignments(),
@@ -287,7 +286,6 @@ export const OrganizerJudges: React.FC = () => {
   const {
     data: gapPoolData,
     isLoading: gapPoolLoading,
-    refetch: refetchGapPool,
   } = useQuery({
     queryKey: ['organizer', 'gap-pool'],
     queryFn: () => organizerApi.getGapPool(),
@@ -542,19 +540,6 @@ export const OrganizerJudges: React.FC = () => {
           <IonButton expand="block" color="secondary" onClick={() => setShowUploadModal(true)}>
             <IonIcon icon={cloudUpload} slot="start" />
             Upload CSV
-          </IonButton>
-          <IonButton
-            expand="block"
-            fill="outline"
-            onClick={() => {
-              void refetch();
-              void refetchAssignments();
-              void refetchGapPool();
-            }}
-            disabled={isLoading}
-          >
-            <IonIcon icon={refreshOutline} slot="start" />
-            Refresh list & assignments
           </IonButton>
         </div>
 
