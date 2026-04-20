@@ -752,7 +752,7 @@ export const OrganizerJudges: React.FC = () => {
                   <IonCardHeader>
                     <IonCardTitle>
                       {judge.account_number != null
-                        ? `${judge.judge_type === 'student' ? 'Student' : 'External'} Judge ${String(judge.account_number).padStart(2, '0')}`
+                        ? `${judge.judge_type === 'student' ? 'Student' : 'External'}Judge${String(judge.account_number).padStart(2, '0')}`
                         : judge.email}
                       {judge.judge_role === 'backup' && (
                         <span style={{ marginLeft: 8, fontSize: 12, background: '#ffc409', color: '#000', padding: '2px 6px', borderRadius: 4 }}>
@@ -765,13 +765,11 @@ export const OrganizerJudges: React.FC = () => {
                         </span>
                       )}
                     </IonCardTitle>
-                    {judge.account_status === 'assigned' && judge.name && (
-                      <p style={{ margin: '4px 0 0', fontSize: 15, color: '#c0392b', fontWeight: 600 }}>
-                        name: {judge.name}
-                      </p>
-                    )}
                   </IonCardHeader>
                   <IonCardContent>
+                    {judge.account_status === 'assigned' && judge.name && (
+                      <p><strong>Name:</strong> {judge.name}</p>
+                    )}
                     <p><strong>Type:</strong> {judge.judge_type || 'Not set'}</p>
                     <p><strong>Status:</strong> {judge.is_active ? 'Active' : 'Inactive'}</p>
                     <p>
