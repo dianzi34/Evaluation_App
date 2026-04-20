@@ -16,6 +16,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHistory } from 'react-router-dom';
 import { judgeApi, type Poster, type JudgeMessage } from '../../api/judge';
 import { useAuthStore } from '../../store/authStore';
+import { useJudgeStore } from '../../store/judgeStore';
 import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 
 export const JudgeDashboard: React.FC = () => {
@@ -25,7 +26,7 @@ export const JudgeDashboard: React.FC = () => {
   const [checkingIn, setCheckingIn] = useState(false);
   const [checkinError, setCheckinError] = useState<string | null>(null);
   const [presentAlert] = useIonAlert();
-  const knownPosterIds = useRef<Set<number> | null>(null);
+  const { knownPosterIds, setKnownPosterIds, resetKnownPosterIds } = useJudgeStore();
 
   const { data: me, isLoading: meLoading } = useQuery({
     queryKey: ['judge-me'],
@@ -41,14 +42,13 @@ export const JudgeDashboard: React.FC = () => {
   useEffect(() => {
     if (!posters) return;
     const currentIds = new Set(posters.map((p) => p.id));
-    if (knownPosterIds.current === null) {
-      // First load — just record, don't alert
-      knownPosterIds.current = currentIds;
+    if (knownPosterIds === null) {
+      setKnownPosterIds(currentIds);
       return;
     }
-    const newPosters = posters.filter((p) => !knownPosterIds.current!.has(p.id));
+    const newPosters = posters.filter((p) => !knownPosterIds.has(p.id));
     if (newPosters.length > 0) {
-      knownPosterIds.current = currentIds;
+      setKnownPosterIds(currentIds);
       const names = newPosters.map((p) => p.title ?? `Poster #${p.id}`).join('\n');
       presentAlert({
         header: 'New Assignment',
@@ -56,9 +56,9 @@ export const JudgeDashboard: React.FC = () => {
         buttons: [{ text: 'Got it', role: 'confirm' }],
       });
     } else {
-      knownPosterIds.current = currentIds;
+      setKnownPosterIds(currentIds);
     }
-  }, [posters, presentAlert]);
+  }, [posters, presentAlert, knownPosterIds, setKnownPosterIds]);
 
   const seenMessageIds = useRef<Set<number>>(new Set());
   const { data: unreadMessages } = useQuery({
@@ -118,7 +118,7 @@ export const JudgeDashboard: React.FC = () => {
       message: 'You will need to scan the QR code again to log back in.',
       buttons: [
         { text: 'Cancel', role: 'cancel', cssClass: 'alert-button-primary' },
-        { text: 'Sign out', role: 'destructive', cssClass: 'alert-button-secondary', handler: () => { logout(); history.push('/login'); } },
+        { text: 'Sign out', role: 'destructive', cssClass: 'alert-button-secondary', handler: () => { resetKnownPosterIds(); logout(); history.push('/login'); } },
       ],
     });
   };

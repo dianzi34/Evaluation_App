@@ -49,13 +49,6 @@ function canMarkJudgeLeft(j: Judge): boolean {
   return j.judge_presence_status !== 'left';
 }
 
-function buildPosterDisplayIndex(assignments: OrganizerAssignmentRow[]): Map<number, number> {
-  const ids = [...new Set(assignments.map((a) => a.poster_id))].sort((a, b) => a - b);
-  const m = new Map<number, number>();
-  ids.forEach((id, i) => m.set(id, i + 1));
-  return m;
-}
-
 function groupAssignmentsByJudge(rows: OrganizerAssignmentRow[]): Map<number, OrganizerAssignmentRow[]> {
   const m = new Map<number, OrganizerAssignmentRow[]>();
   for (const a of rows) {
@@ -293,8 +286,7 @@ export const OrganizerJudges: React.FC = () => {
   const gapPool = gapPoolData ?? [];
   const allAssignments = assignmentsData ?? [];
 
-  const posterDisplayIndex = useMemo(() => buildPosterDisplayIndex(allAssignments), [allAssignments]);
-  const assignmentsByJudge = useMemo(() => groupAssignmentsByJudge(allAssignments), [allAssignments]);
+const assignmentsByJudge = useMemo(() => groupAssignmentsByJudge(allAssignments), [allAssignments]);
 
   const isPersonalOpen = (judgeId: number) => panelExpanded[judgeId]?.personal !== false;
   const isAssignmentsOpen = (judgeId: number) => panelExpanded[judgeId]?.assignments !== false;
@@ -821,7 +813,7 @@ export const OrganizerJudges: React.FC = () => {
                                     border: `1px solid ${a.is_confirmed ? '#6ee7b7' : '#fde68a'}`,
                                   }}
                                 >
-                                  Poster #{posterDisplayIndex.get(a.poster_id) ?? a.poster_id}
+                                  Poster #{a.poster_id}
                                 </span>
                               ))}
                             </div>

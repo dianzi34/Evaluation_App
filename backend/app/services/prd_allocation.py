@@ -125,10 +125,12 @@ def phase1_assign_for_judge(db: Session, user: User, es: EventSetting) -> int:
                 is_confirmed=False,
             )
         )
-        db.query(GapPool).filter(
+        gap_row = db.query(GapPool).filter(
             GapPool.poster_id == pid,
             GapPool.slot_type == jt,
-        ).delete(synchronize_session=False)
+        ).first()
+        if gap_row:
+            db.delete(gap_row)
         created += 1
     return created
 
@@ -239,10 +241,7 @@ def try_assign_one_gap(db: Session, es: EventSetting) -> bool:
                     is_confirmed=False,
                 )
             )
-            db.query(GapPool).filter(
-                GapPool.poster_id == gap.poster_id,
-                GapPool.slot_type == slot_type,
-            ).delete(synchronize_session=False)
+            db.delete(gap)
             db.flush()
             return True
 
@@ -380,10 +379,7 @@ def try_assign_one_gap_after_submit(db: Session, user: User, es: EventSetting) -
                 is_confirmed=False,
             )
         )
-        db.query(GapPool).filter(
-            GapPool.poster_id == pid,
-            GapPool.slot_type == jt,
-        ).delete(synchronize_session=False)
+        db.delete(gap)
         db.flush()
         return pid
     return None
