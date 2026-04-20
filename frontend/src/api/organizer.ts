@@ -12,6 +12,7 @@ export interface Judge {
   is_available_for_event?: boolean;
   judge_role?: string | null;
   account_status?: string | null;
+  account_number?: number | null;
   checkin_phone?: string | null;
   checkin_personal_email?: string | null;
   /** Event presence: active | left (after organizer "leave" / gap pool release). */
