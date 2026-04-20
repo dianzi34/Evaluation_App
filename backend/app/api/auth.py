@@ -139,7 +139,8 @@ def qr_login(token: str = Query(...), db: Session = Depends(get_db)):
         )
 
     access_token = create_access_token(
-        data={"sub": str(user.id), "role": user.role.value}
+        data={"sub": str(user.id), "role": user.role.value},
+        expires_delta=timedelta(hours=4),
     )
     return {
         "access_token": access_token,
