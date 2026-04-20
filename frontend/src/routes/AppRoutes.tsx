@@ -3,6 +3,7 @@ import { LoginPage } from '../pages/auth/LoginPage';
 import { OrganizerLoginPage } from '../pages/auth/OrganizerLoginPage';
 import { CheckinPage } from '../pages/auth/CheckinPage';
 import { QrLoginPage } from '../pages/auth/QrLoginPage';
+import { RecoverPage } from '../pages/auth/RecoverPage';
 import { JudgeDashboard } from '../pages/judge/JudgeDashboard';
 import { JudgeEvaluation } from '../pages/judge/JudgeEvaluation';
 import { JudgeBpcEvaluation } from '../pages/judge/JudgeBpcEvaluation';
@@ -23,6 +24,7 @@ export const AppRoutes = () => {
       <Route exact path="/organizer-login" component={OrganizerLoginPage} />
       <Route exact path="/checkin" component={CheckinPage} />
       <Route exact path="/qr-login" component={QrLoginPage} />
+      <Route exact path="/recover" component={RecoverPage} />
 
       {/* Judge Routes */}
       <ProtectedRoute

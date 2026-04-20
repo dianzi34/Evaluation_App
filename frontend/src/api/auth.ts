@@ -30,6 +30,17 @@ export interface CheckinResponse {
   judge_name: string;
 }
 
+export interface RecoverRequest {
+  account_number: number;
+  checkin_phone: string;
+}
+
+export interface RecoverResponse {
+  qr_url: string;
+  judge_name: string;
+  account_number: number;
+}
+
 // Public axios instance: no Bearer interceptor, no 401→logout side-effect
 const publicClient = axios.create({
   baseURL: API_BASE_URL_FULL,
@@ -56,6 +67,11 @@ export const authApi = {
     const response = await publicClient.get<LoginResponse>(
       `/auth/qr-login?token=${encodeURIComponent(token)}`
     );
+    return response.data;
+  },
+
+  recover: async (data: RecoverRequest): Promise<RecoverResponse> => {
+    const response = await publicClient.post<RecoverResponse>('/auth/recover', data);
     return response.data;
   },
 };

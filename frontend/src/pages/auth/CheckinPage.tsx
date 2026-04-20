@@ -15,6 +15,7 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import { authApi, CheckinResponse } from '../../api/auth';
 import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
+import { TokenLinkDisplay } from '../../components/auth/TokenLinkDisplay';
 
 export const CheckinPage: React.FC = () => {
   const [name, setName] = useState('');
@@ -79,17 +80,7 @@ export const CheckinPage: React.FC = () => {
             >
               <QRCodeSVG value={qrFullUrl} size={240} />
             </div>
-            <p
-              style={{
-                marginTop: 16,
-                fontSize: 12,
-                color: '#999',
-                wordBreak: 'break-all',
-                padding: '0 16px',
-              }}
-            >
-              {qrFullUrl}
-            </p>
+            <TokenLinkDisplay url={qrFullUrl} />
             <div style={{ marginTop: 32 }}>
               <IonButton
                 fill="outline"

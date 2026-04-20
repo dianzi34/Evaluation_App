@@ -96,6 +96,14 @@ export const LoginPage: React.FC = () => {
               {loading ? 'Logging in...' : 'Login'}
             </IonButton>
           </form>
+          <div style={{ marginTop: 24, textAlign: 'center' }}>
+            <p style={{ fontSize: 13, color: '#888', marginBottom: 8 }}>
+              On-site judge? Lost your QR code?
+            </p>
+            <IonButton fill="clear" size="small" routerLink="/recover">
+              Recover my login
+            </IonButton>
+          </div>
         </div>
       </IonContent>
     </IonPage>
