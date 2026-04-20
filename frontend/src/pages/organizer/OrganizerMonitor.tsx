@@ -646,6 +646,42 @@ export const OrganizerMonitor: FC = () => {
   const dropoutMutation = useJudgeDropoutMutation();
   const [nowTick, setNowTick] = useState(() => Date.now());
   const pollMs = 15_000;
+  const [broadcastTitle, setBroadcastTitle] = useState('');
+  const [broadcastContent, setBroadcastContent] = useState('');
+  const [broadcastPending, setBroadcastPending] = useState(false);
+
+  const handleBroadcast = () => {
+    presentAlert({
+      header: 'Send Alert to All Judges',
+      inputs: [
+        { name: 'title', type: 'text', placeholder: 'Title (e.g. 15 minutes remaining)', value: broadcastTitle },
+        { name: 'content', type: 'textarea', placeholder: 'Message content', value: broadcastContent },
+      ],
+      buttons: [
+        { text: 'Cancel', role: 'cancel' },
+        {
+          text: 'Send',
+          handler: async (data: { title: string; content: string }) => {
+            if (!data.title?.trim() || !data.content?.trim()) {
+              present({ message: 'Title and content are required', duration: 2000, color: 'warning' });
+              return false;
+            }
+            setBroadcastTitle(data.title);
+            setBroadcastContent(data.content);
+            setBroadcastPending(true);
+            try {
+              const res = await organizerApi.broadcastMessage(data.title.trim(), data.content.trim());
+              present({ message: `Alert sent to ${res.recipient_count} judge(s)`, duration: 3000, color: 'success' });
+            } catch {
+              present({ message: 'Failed to send alert', duration: 3000, color: 'danger' });
+            } finally {
+              setBroadcastPending(false);
+            }
+          },
+        },
+      ],
+    });
+  };
 
   const { data } = useQuery({
     queryKey: ['organizer', 'coverage'],
@@ -961,6 +997,15 @@ export const OrganizerMonitor: FC = () => {
             >
               {assignmentPhase?.assignment_phase === 2 ? 'Re-fill Gaps' : 'Trigger Stage 2'}
               <IonIcon icon={arrowForward} style={{ fontSize: 14, marginLeft: 2 }} />
+            </button>
+            <button
+              type="button"
+              className="hci-monitor-trigger-s2"
+              style={{ background: '#e67e22' }}
+              disabled={broadcastPending}
+              onClick={handleBroadcast}
+            >
+              📢 Send Alert
             </button>
             <button
               type="button"

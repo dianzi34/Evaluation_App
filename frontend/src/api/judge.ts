@@ -155,5 +155,25 @@ export const judgeApi = {
     const response = await apiClient.post<BpcEvaluation>(`/judge/bpc-evaluations/${posterId}/submit`, data);
     return response.data;
   },
+
+  getUnreadMessages: async (): Promise<JudgeMessage[]> => {
+    const response = await apiClient.get<JudgeMessage[]>('/judge/messages', { params: { unread_only: true } });
+    return response.data;
+  },
+
+  ackMessage: async (receiptId: number): Promise<void> => {
+    await apiClient.post(`/judge/messages/${receiptId}/ack`);
+  },
 };
+
+export interface JudgeMessage {
+  receipt_id: number;
+  message_id: number;
+  title: string;
+  content: string;
+  priority: string;
+  is_read: boolean;
+  is_acknowledged: boolean;
+  created_at: string;
+}
 

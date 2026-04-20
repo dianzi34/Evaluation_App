@@ -4,13 +4,55 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from pydantic import BaseModel
+
 from app.api.dependencies import get_current_organizer
 from app.core.database import get_db
 from app.models.in_app_message import InAppMessage, MessageReceipt
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.schemas.in_app_message import MessageCreate, OrganizerMessageSummary, ReceiptRow
 
 router = APIRouter()
+
+
+class BroadcastCreate(BaseModel):
+    title: str
+    content: str
+    priority: str = "info"
+
+
+@router.post("/messages/broadcast", status_code=status.HTTP_201_CREATED)
+def broadcast_message(
+    body: BroadcastCreate,
+    current_user: User = Depends(get_current_organizer),
+    db: Session = Depends(get_db),
+):
+    """向所有当前在场 judge 广播消息。"""
+    judges = (
+        db.query(User)
+        .filter(
+            User.role == UserRole.JUDGE,
+            User.is_available_for_event.is_(True),
+            User.judge_presence_status != "left",
+        )
+        .all()
+    )
+    if not judges:
+        raise HTTPException(status_code=400, detail="No active judges to broadcast to")
+    now = datetime.now(timezone.utc)
+    msg = InAppMessage(
+        title=body.title.strip(),
+        content=body.content.strip(),
+        priority=body.priority,
+        target_role="judge",
+        created_by=current_user.id,
+    )
+    db.add(msg)
+    db.flush()
+    for j in judges:
+        db.add(MessageReceipt(message_id=msg.id, user_id=j.id, delivered_at=now))
+    db.commit()
+    return {"id": msg.id, "recipient_count": len(judges)}
 
 
 @router.post("/messages", status_code=status.HTTP_201_CREATED)

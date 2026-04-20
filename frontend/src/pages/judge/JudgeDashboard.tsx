@@ -14,7 +14,7 @@ import {
 import { useMemo, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHistory } from 'react-router-dom';
-import { judgeApi, type Poster } from '../../api/judge';
+import { judgeApi, type Poster, type JudgeMessage } from '../../api/judge';
 import { useAuthStore } from '../../store/authStore';
 import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
 
@@ -59,6 +59,39 @@ export const JudgeDashboard: React.FC = () => {
       knownPosterIds.current = currentIds;
     }
   }, [posters, presentAlert]);
+
+  const seenMessageIds = useRef<Set<number>>(new Set());
+  const { data: unreadMessages } = useQuery({
+    queryKey: ['judge-messages-unread'],
+    queryFn: judgeApi.getUnreadMessages,
+    refetchInterval: 30_000,
+  });
+
+  useEffect(() => {
+    if (!unreadMessages?.length) return;
+    const unseen = unreadMessages.filter((m: JudgeMessage) => !seenMessageIds.current.has(m.receipt_id));
+    if (unseen.length === 0) return;
+    unseen.forEach((m: JudgeMessage) => seenMessageIds.current.add(m.receipt_id));
+    // Show one at a time — chain alerts for multiple messages
+    const showNext = (msgs: JudgeMessage[]) => {
+      if (msgs.length === 0) return;
+      const [first, ...rest] = msgs;
+      presentAlert({
+        header: `📢 ${first.title}`,
+        message: first.content,
+        backdropDismiss: false,
+        buttons: [{
+          text: 'Got it',
+          role: 'confirm',
+          handler: () => {
+            judgeApi.ackMessage(first.receipt_id).catch(() => {});
+            showNext(rest);
+          },
+        }],
+      });
+    };
+    showNext(unseen);
+  }, [unreadMessages, presentAlert]);
 
   const { data: tasksSummary, isLoading: tasksLoading } = useQuery({
     queryKey: ['judge-tasks-summary'],

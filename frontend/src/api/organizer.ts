@@ -394,5 +394,10 @@ export const organizerApi = {
     const response = await apiClient.get<BpcLeaderboardEntry[]>('/organizer/bpc-leaderboard', { params });
     return response.data;
   },
+
+  broadcastMessage: async (title: string, content: string, priority = 'info'): Promise<{ id: number; recipient_count: number }> => {
+    const response = await apiClient.post('/organizer/messages/broadcast', { title, content, priority });
+    return response.data;
+  },
 };
 
