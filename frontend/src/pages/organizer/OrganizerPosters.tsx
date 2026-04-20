@@ -191,33 +191,41 @@ export const OrganizerPosters: React.FC = () => {
           <IonList>
             {filteredPosters.map((poster) => (
               <IonCard key={poster.id}>
-                <IonCardHeader style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <IonCardTitle className="hci-poster-title" style={{ textAlign: 'left' }}>{poster.title}</IonCardTitle>
-                  <span style={{ fontSize: 24, color: '#c0392b', fontWeight: 800, whiteSpace: 'nowrap', marginLeft: 16 }}>{poster.id}</span>
-                </IonCardHeader>
-                <IonCardContent>
-                  <p>
-                    <strong>Category:</strong> {poster.category}
-                  </p>
-                  <p>
-                    <strong>Student:</strong> {poster.student_name}
-                  </p>
-                  {poster.instructor && (
-                    <p>
-                      <strong>Instructor:</strong> {poster.instructor}
-                    </p>
-                  )}
-                  <div className="flex gap-2 mt-4">
-                    <IonButton size="small" onClick={() => handleEdit(poster)}>
-                      <IonIcon icon={create} slot="start" />
-                      Edit
-                    </IonButton>
-                    <IonButton size="small" color="danger" onClick={() => handleDelete(poster)}>
-                      <IonIcon icon={trash} slot="start" />
-                      Delete
-                    </IonButton>
+                <div style={{ display: 'flex', alignItems: 'center' }}>
+                  <div style={{ flex: 1 }}>
+                    <IonCardHeader>
+                      <IonCardTitle className="hci-poster-title" style={{ textAlign: 'left' }}>{poster.title}</IonCardTitle>
+                    </IonCardHeader>
+                    <IonCardContent>
+                      <p><strong>Category:</strong> {poster.category}</p>
+                      <p><strong>Student:</strong> {poster.student_name}</p>
+                      {poster.instructor && (
+                        <p><strong>Instructor:</strong> {poster.instructor}</p>
+                      )}
+                      <div className="flex gap-2 mt-4">
+                        <IonButton size="small" onClick={() => handleEdit(poster)}>
+                          <IonIcon icon={create} slot="start" />
+                          Edit
+                        </IonButton>
+                        <IonButton size="small" color="danger" onClick={() => handleDelete(poster)}>
+                          <IonIcon icon={trash} slot="start" />
+                          Delete
+                        </IonButton>
+                      </div>
+                    </IonCardContent>
                   </div>
-                </IonCardContent>
+                  <div style={{ padding: '16px', flexShrink: 0 }}>
+                    <div style={{
+                      width: 64, height: 64, borderRadius: '50%',
+                      backgroundColor: '#c0392b',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      color: 'white', fontSize: 26, fontWeight: 800,
+                      userSelect: 'text',
+                    }}>
+                      {poster.id}
+                    </div>
+                  </div>
+                </div>
               </IonCard>
             ))}
           </IonList>
