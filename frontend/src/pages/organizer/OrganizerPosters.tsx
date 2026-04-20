@@ -192,8 +192,8 @@ export const OrganizerPosters: React.FC = () => {
             {filteredPosters.map((poster) => (
               <IonCard key={poster.id}>
                 <IonCardHeader style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <IonCardTitle className="hci-poster-title" style={{ flex: 1 }}>{poster.title}</IonCardTitle>
-                  <span style={{ fontSize: 24, color: '#c0392b', fontWeight: 800, whiteSpace: 'nowrap', marginLeft: 16 }}>#{poster.id}</span>
+                  <IonCardTitle className="hci-poster-title" style={{ textAlign: 'left' }}>{poster.title}</IonCardTitle>
+                  <span style={{ fontSize: 24, color: '#c0392b', fontWeight: 800, whiteSpace: 'nowrap', marginLeft: 16 }}>{poster.id}</span>
                 </IonCardHeader>
                 <IonCardContent>
                   <p>
