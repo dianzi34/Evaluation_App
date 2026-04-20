@@ -765,7 +765,6 @@ export const OrganizerJudges: React.FC = () => {
                     </IonCardTitle>
                   </IonCardHeader>
                   <IonCardContent>
-                    <p><strong>Name:</strong> {judge.name || '-'}</p>
                     <p><strong>Type:</strong> {judge.judge_type || 'Not set'}</p>
                     <p><strong>Status:</strong> {judge.is_active ? 'Active' : 'Inactive'}</p>
                     <p>

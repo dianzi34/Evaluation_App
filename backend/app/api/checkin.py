@@ -51,7 +51,6 @@ def checkin(request: CheckinRequest, db: Session = Depends(get_db)):
     user.account_status = "assigned"
     if user.account_number is None:
         user.account_number = parse_pool_account_number(user.email)
-    user.name = request.name.strip()
     user.checkin_phone = request.phone
     if request.personal_email:
         user.checkin_personal_email = request.personal_email.strip()
