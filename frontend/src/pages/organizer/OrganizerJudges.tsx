@@ -743,8 +743,8 @@ const assignmentsByJudge = useMemo(() => groupAssignmentsByJudge(allAssignments)
                 >
                   <IonCardHeader>
                     <IonCardTitle>
-                      {judge.account_number != null
-                        ? `${judge.judge_type === 'student' ? 'Student' : 'External'}Judge${String(judge.account_number).padStart(2, '0')}`
+                      {judge.email.endsWith('@showcase.local')
+                        ? (() => { const p = judge.email.split('@')[0].replace(/^(external|student)/i, ''); return p.charAt(0).toUpperCase() + p.slice(1); })()
                         : judge.email}
                       {judge.judge_role === 'backup' && (
                         <span style={{ marginLeft: 8, fontSize: 12, background: '#ffc409', color: '#000', padding: '2px 6px', borderRadius: 4 }}>
