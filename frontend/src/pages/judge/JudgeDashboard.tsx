@@ -26,7 +26,7 @@ export const JudgeDashboard: React.FC = () => {
   const [checkingIn, setCheckingIn] = useState(false);
   const [checkinError, setCheckinError] = useState<string | null>(null);
   const [presentAlert] = useIonAlert();
-  const { knownPosterIds, setKnownPosterIds, resetKnownPosterIds } = useJudgeStore();
+  const { setKnownPosterIds, resetKnownPosterIds } = useJudgeStore();
 
   const { data: me, isLoading: meLoading } = useQuery({
     queryKey: ['judge-me'],
@@ -42,23 +42,23 @@ export const JudgeDashboard: React.FC = () => {
   useEffect(() => {
     if (!posters) return;
     const currentIds = new Set(posters.map((p) => p.id));
-    if (knownPosterIds === null) {
+    // Read directly from store to avoid knownPosterIds in deps (would cause infinite loop)
+    const known = useJudgeStore.getState().knownPosterIds;
+    if (known === null) {
       setKnownPosterIds(currentIds);
       return;
     }
-    const newPosters = posters.filter((p) => !knownPosterIds.has(p.id));
+    const newPosters = posters.filter((p) => !known.has(p.id));
+    setKnownPosterIds(currentIds);
     if (newPosters.length > 0) {
-      setKnownPosterIds(currentIds);
       const names = newPosters.map((p) => p.title ?? `Poster #${p.id}`).join('\n');
       presentAlert({
         header: 'New Assignment',
         message: `You have been assigned ${newPosters.length} new poster(s):\n${names}`,
         buttons: [{ text: 'Got it', role: 'confirm' }],
       });
-    } else {
-      setKnownPosterIds(currentIds);
     }
-  }, [posters, presentAlert, knownPosterIds, setKnownPosterIds]);
+  }, [posters, presentAlert, setKnownPosterIds]);
 
   const seenMessageIds = useRef<Set<number>>(new Set());
   const { data: unreadMessages } = useQuery({
