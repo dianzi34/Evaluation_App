@@ -273,7 +273,7 @@ export const JudgeEvaluation: React.FC = () => {
                     className="hci-judge-eval-guide-check"
                     onClick={() => setGuideModalOpen(true)}
                   >
-                    Check
+                    Read Before Scoring
                   </IonButton>
                 </div>
               </IonCardContent>
