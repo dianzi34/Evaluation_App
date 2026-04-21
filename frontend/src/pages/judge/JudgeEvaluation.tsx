@@ -251,12 +251,6 @@ export const JudgeEvaluation: React.FC = () => {
                 <strong>Award:</strong>{' '}
                 {isResearchAward ? 'Research' : 'Discovery & Seeds of Innovation'}
               </p>
-              {!isResearchAward && (
-                <p className="ion-no-margin ion-margin-top text-xs" style={{ opacity: 0.75 }}>
-                  Two criteria: Criteria 1 and Criteria 2 only. Execution &amp; Rigor does not apply
-                  to this award.
-                </p>
-              )}
             </div>
             <IonCard className="hci-judge-eval-guide ion-margin-bottom">
               <IonCardContent>
@@ -264,9 +258,6 @@ export const JudgeEvaluation: React.FC = () => {
                   <span className="block">Evaluation Guide</span>
                   <span className="block">for Judges</span>
                 </h2>
-                <p className="ion-text-center ion-no-margin ion-margin-top hci-judge-eval-guide-subtitle">
-                  Check Before You Start
-                </p>
                 <div className="ion-text-center ion-margin-top">
                   <IonButton
                     shape="round"
