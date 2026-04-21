@@ -56,6 +56,7 @@ class JudgeMeResponse(BaseModel):
     name: str
     judge_type: str | None
     is_available_for_event: bool
+    account_number: int | None
 
     class Config:
         from_attributes = True
@@ -85,6 +86,7 @@ def get_me(current_user: User = Depends(get_current_judge)):
         name=current_user.name,
         judge_type=current_user.judge_type.value if current_user.judge_type else None,
         is_available_for_event=current_user.is_available_for_event or False,
+        account_number=current_user.account_number,
     )
 
 

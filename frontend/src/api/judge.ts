@@ -82,6 +82,7 @@ export interface JudgeMe {
   name: string;
   judge_type: string | null;
   is_available_for_event: boolean;
+  account_number: number | null;
 }
 
 export interface CheckinResponse {

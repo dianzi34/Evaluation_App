@@ -144,7 +144,9 @@ export const JudgeDashboard: React.FC = () => {
       <IonHeader>
         <EventBrandToolbar />
         <IonToolbar>
-          <IonTitle>My Assigned Posters</IonTitle>
+          <IonTitle>
+            {me?.account_number != null ? `Hello, Judge${String(me.account_number).padStart(2, '0')}` : 'My Assigned Posters'}
+          </IonTitle>
         </IonToolbar>
       </IonHeader>
       <IonContent className="ion-padding">
