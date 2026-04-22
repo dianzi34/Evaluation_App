@@ -118,7 +118,7 @@ export const JudgeDashboard: React.FC = () => {
       message: 'You will need to scan the QR code again to log back in.',
       buttons: [
         { text: 'Cancel', role: 'cancel', cssClass: 'alert-button-primary' },
-        { text: 'Sign out', role: 'destructive', cssClass: 'alert-button-secondary', handler: () => { resetKnownPosterIds(); logout(); history.push('/login'); } },
+        { text: 'Sign out', role: 'destructive', cssClass: 'alert-button-secondary', handler: () => { resetKnownPosterIds(); logout(); history.push('/login?role=judge'); } },
       ],
     });
   };

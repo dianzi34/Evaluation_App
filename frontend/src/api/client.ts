@@ -47,8 +47,9 @@ apiClient.interceptors.response.use(
     const url = error.config?.url;
     if (status === 401 && url !== '/auth/login' && !_handlingExpiry) {
       _handlingExpiry = true;
+      const wasJudge = useAuthStore.getState().userRole === 'judge';
       useAuthStore.getState().logout();
-      window.location.href = '/login?expired=1';
+      window.location.href = wasJudge ? '/login?expired=1&role=judge' : '/login?expired=1';
     }
     return Promise.reject(error);
   }
