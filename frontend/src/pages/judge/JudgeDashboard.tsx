@@ -213,7 +213,7 @@ export const JudgeDashboard: React.FC = () => {
                     <IonCardContent>
                       <p><strong style={{ color: 'var(--hci-button-red)', fontSize: '1.05em' }}>Poster ID: {poster.id}</strong></p>
                       <p><strong>Category:</strong> {poster.category}</p>
-                      <p><strong>Student Name:</strong> {poster.student_name}</p>
+                      <p><strong>Award:</strong> {poster.leaderboard_track === 'discovery_seeds' ? 'Discovery & Seeds of Innovation' : 'Research'}</p>
                       <div className="flex flex-col gap-2 ion-margin-top">
                         <IonButton
                           expand="block"
@@ -244,7 +244,7 @@ export const JudgeDashboard: React.FC = () => {
                     <IonCardContent>
                       <p><strong style={{ color: 'var(--hci-button-red)', fontSize: '1.05em' }}>Poster ID: {poster.id}</strong></p>
                       <p><strong>Category:</strong> {poster.category}</p>
-                      <p><strong>Student Name:</strong> {poster.student_name}</p>
+                      <p><strong>Award:</strong> {poster.leaderboard_track === 'discovery_seeds' ? 'Discovery & Seeds of Innovation' : 'Research'}</p>
                       <div className="flex flex-col gap-2 ion-margin-top">
                         <IonButton
                           expand="block"
