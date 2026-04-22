@@ -138,7 +138,7 @@ npm run cap:android
 ### Judge Portal
 - Login
 - View assigned posters
-- Evaluation form (1-5 scale, and 3 criteria
+- Evaluation form (1-5 scale, and 3 criteria)
 - Auto-save draft functionality
 - Edit drafts until submission
 - Submit final evaluation (locked after submission)
