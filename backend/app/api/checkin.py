@@ -31,6 +31,22 @@ def checkin(request: CheckinRequest, db: Session = Depends(get_db)):
 
     无池号时由管理员扩 seed 或手动建评委 + 手动分配。
     """
+    phone = request.phone.strip()
+    existing = (
+        db.query(User)
+        .filter(User.checkin_phone == phone, User.account_status == "assigned")
+        .first()
+    )
+    if existing:
+        existing.token_version = (existing.token_version or 0) + 1
+        db.commit()
+        token = create_access_token(
+            data={"sub": str(existing.id), "role": "judge"},
+            token_version=existing.token_version,
+            expires_delta=timedelta(hours=4),
+        )
+        return {"qr_url": f"/qr-login?token={token}", "judge_name": existing.name}
+
     user = (
         db.query(User)
         .filter(
@@ -52,7 +68,7 @@ def checkin(request: CheckinRequest, db: Session = Depends(get_db)):
     if user.account_number is None:
         user.account_number = parse_pool_account_number(user.email)
     user.name = request.name.strip()
-    user.checkin_phone = request.phone
+    user.checkin_phone = phone
     if request.personal_email:
         user.checkin_personal_email = request.personal_email.strip()
     user.token_version = (user.token_version or 0) + 1
