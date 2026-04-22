@@ -637,13 +637,16 @@ const assignmentsByJudge = useMemo(() => groupAssignmentsByJudge(allAssignments)
                                 }}
                               >
                                 <option value="">— assign to —</option>
-                                {eligibleJudges.map((j) => (
-                                  <option key={j.id} value={j.id}>
-                                    {j.account_number != null
-                                      ? `Judge${String(j.account_number).padStart(2, '0')}${j.name ? ` (${j.name})` : ''}`
-                                      : j.name}
-                                  </option>
-                                ))}
+                                {eligibleJudges.map((j) => {
+                                  const displayName = j.account_number != null
+                                    ? `Judge${String(j.account_number).padStart(2, '0')}${j.name ? ` (${j.name})` : ''}`
+                                    : j.email.endsWith('@showcase.local')
+                                      ? (() => { const p = j.email.split('@')[0].replace(/^(external|student)/i, ''); return p.charAt(0).toUpperCase() + p.slice(1); })()
+                                      : j.name || j.email;
+                                  return (
+                                    <option key={j.id} value={j.id}>{displayName}</option>
+                                  );
+                                })}
                               </select>
                               {/* Assign button */}
                               <button
