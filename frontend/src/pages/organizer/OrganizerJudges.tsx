@@ -639,7 +639,9 @@ const assignmentsByJudge = useMemo(() => groupAssignmentsByJudge(allAssignments)
                                 <option value="">— assign to —</option>
                                 {eligibleJudges.map((j) => (
                                   <option key={j.id} value={j.id}>
-                                    {j.name}
+                                    {j.account_number != null
+                                      ? `Judge${String(j.account_number).padStart(2, '0')}${j.name ? ` (${j.name})` : ''}`
+                                      : j.name}
                                   </option>
                                 ))}
                               </select>
