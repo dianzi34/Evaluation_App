@@ -714,7 +714,7 @@ export const OrganizerMonitor: FC = () => {
       queryClient.invalidateQueries({ queryKey: ['organizer', 'coverage'] });
       queryClient.invalidateQueries({ queryKey: ['organizer', 'monitor', 'judges'] });
       const base = res.already_triggered
-        ? 'Phase 2 was already active.'
+        ? `Phase 2 already active. ${res.assignments_filled_from_gaps} gap(s) filled this run.`
         : `Phase 2 on: ${res.gaps_inserted_this_call} gap rows queued, ${res.assignments_filled_from_gaps} assignments filled from gaps.`;
       present({ message: base, duration: 4000, color: res.already_triggered ? 'warning' : 'success' });
       if (res.suggest_degrade) {

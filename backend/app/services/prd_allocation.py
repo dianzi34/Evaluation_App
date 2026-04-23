@@ -188,10 +188,60 @@ def eligible_judges_for_gap(db: Session, slot_type: str) -> list[User]:
     )
 
 
+def _try_assign_specific_gap(db: Session, es: EventSetting, gap: GapPool) -> bool | None:
+    """Try to assign a specific gap row.
+
+    Returns True if assigned, False if no judge is available right now,
+    None if the gap was invalid and deleted (caller should not count it as stuck).
+    """
+    phase2_at = es.phase2_triggered_at
+    slot_type = gap.slot_type
+
+    poster = db.query(Poster).filter(Poster.id == gap.poster_id).first()
+    if not poster:
+        db.delete(gap)
+        db.flush()
+        return None
+    if count_assigned_for_slot(db, gap.poster_id, slot_type) >= poster_slot_cap(poster, slot_type):
+        db.delete(gap)
+        db.flush()
+        return None
+
+    judges = eligible_judges_for_gap(db, slot_type)
+    judges.sort(key=lambda j: judge_priority_key(db, j, es))
+
+    for j in judges:
+        if gap.status == "reserved" and phase2_at is not None:
+            if j.checkin_at is None or j.checkin_at <= phase2_at:
+                continue
+        max_l = _max_load_for_judge(es, slot_type)
+        if _assigned_count(db, j.id) >= max_l:
+            continue
+        dup = (
+            db.query(Assignment)
+            .filter(Assignment.poster_id == gap.poster_id, Assignment.judge_id == j.id)
+            .first()
+        )
+        if dup:
+            continue
+        db.add(
+            Assignment(
+                poster_id=gap.poster_id,
+                judge_id=j.id,
+                slot_type=slot_type,
+                assignment_type="auto",
+                is_confirmed=False,
+            )
+        )
+        db.delete(gap)
+        db.flush()
+        return True
+
+    return False
+
+
 def try_assign_one_gap(db: Session, es: EventSetting) -> bool:
     """Assign one gap item to the best-fit judge. Returns True if an assignment was made."""
-    phase2_at = es.phase2_triggered_at
-
     while True:
         gap = (
             db.query(GapPool)
@@ -203,61 +253,40 @@ def try_assign_one_gap(db: Session, es: EventSetting) -> bool:
         )
         if gap is None:
             return False
-
-        slot_type = gap.slot_type
-        judges = eligible_judges_for_gap(db, slot_type)
-        judges.sort(key=lambda j: judge_priority_key(db, j, es))
-
-        poster = db.query(Poster).filter(Poster.id == gap.poster_id).first()
-        if not poster:
-            db.delete(gap)
-            db.flush()
-            continue
-        if count_assigned_for_slot(db, gap.poster_id, slot_type) >= poster_slot_cap(poster, slot_type):
-            db.delete(gap)
-            db.flush()
-            continue
-
-        for j in judges:
-            if gap.status == "reserved" and phase2_at is not None:
-                if j.checkin_at is None or j.checkin_at <= phase2_at:
-                    continue
-            max_l = _max_load_for_judge(es, slot_type)
-            if _assigned_count(db, j.id) >= max_l:
-                continue
-            dup = (
-                db.query(Assignment)
-                .filter(Assignment.poster_id == gap.poster_id, Assignment.judge_id == j.id)
-                .first()
-            )
-            if dup:
-                continue
-            db.add(
-                Assignment(
-                    poster_id=gap.poster_id,
-                    judge_id=j.id,
-                    slot_type=slot_type,
-                    assignment_type="auto",
-                    is_confirmed=False,
-                )
-            )
-            db.delete(gap)
-            db.flush()
+        result = _try_assign_specific_gap(db, es, gap)
+        if result is True:
             return True
-
-        return False
+        if result is False:
+            return False
+        # result is None: gap was invalid and deleted, try next
 
 
 def fill_free_gaps_loop(db: Session, es: EventSetting, max_rounds: int = 5000) -> int:
-    """Repeatedly assign one gap until none left or no progress. Returns assignments created."""
+    """Repeatedly assign gaps until none remain or all remaining are unassignable.
+
+    Tracks stuck gap IDs to skip past unassignable gaps rather than stopping at
+    the first one. Clears the stuck set after each successful assignment so that
+    previously blocked gaps are retried when judge capacity changes.
+    """
     n = 0
+    stuck_gap_ids: set[int] = set()
     for _ in range(max_rounds):
-        before = db.query(func.count(GapPool.id)).scalar() or 0
-        if before == 0:
+        q = db.query(GapPool).order_by(
+            case((GapPool.status == "free", 0), else_=1),
+            GapPool.id.asc(),
+        )
+        if stuck_gap_ids:
+            q = q.filter(GapPool.id.notin_(stuck_gap_ids))
+        gap = q.first()
+        if gap is None:
             break
-        if not try_assign_one_gap(db, es):
-            break
-        n += 1
+        result = _try_assign_specific_gap(db, es, gap)
+        if result is True:
+            n += 1
+            stuck_gap_ids.clear()
+        elif result is False:
+            stuck_gap_ids.add(gap.id)
+        # result is None: gap deleted as invalid, don't add to stuck
     return n
 
 
