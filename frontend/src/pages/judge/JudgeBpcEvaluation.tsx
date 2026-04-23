@@ -11,7 +11,7 @@ import {
   useIonToast,
 } from '@ionic/react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useHistory, useParams } from 'react-router-dom';
 import { judgeApi } from '../../api/judge';
 import { EventBrandToolbar } from '../../components/layout/EventBrandToolbar';
@@ -69,6 +69,7 @@ export const JudgeBpcEvaluation: React.FC = () => {
   const queryClient = useQueryClient();
   const [present] = useIonToast();
 
+  const contentRef = useRef<HTMLIonContentElement>(null);
   const [criteria1, setCriteria1] = useState(0);
   const [criteria2, setCriteria2] = useState(0);
   const [criteria3, setCriteria3] = useState(0);
@@ -178,7 +179,7 @@ export const JudgeBpcEvaluation: React.FC = () => {
           <IonTitle className="ion-text-wrap">{posterHeadline}</IonTitle>
         </IonToolbar>
       </IonHeader>
-      <IonContent className="ion-padding">
+      <IonContent ref={contentRef} className="ion-padding">
         <div className="space-y-6">
           <div className="ion-margin-bottom">
             {poster && (
@@ -217,6 +218,8 @@ export const JudgeBpcEvaluation: React.FC = () => {
                 value={values[idx]}
                 onIonInput={(e) => { setters[idx](e.detail.value as number); setIsDirty(true); }}
                 onIonChange={(e) => { setters[idx](e.detail.value as number); setIsDirty(true); }}
+                onIonKnobMoveStart={() => contentRef.current?.getScrollElement().then(el => { el.style.overflow = 'hidden'; })}
+                onIonKnobMoveEnd={() => contentRef.current?.getScrollElement().then(el => { el.style.overflow = ''; })}
               />
             </div>
           ))}

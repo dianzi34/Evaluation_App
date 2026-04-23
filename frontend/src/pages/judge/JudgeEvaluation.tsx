@@ -15,7 +15,7 @@ import {
   useIonToast,
 } from '@ionic/react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useHistory, useParams } from 'react-router-dom';
 import { judgeApi, type LeaderboardTrack } from '../../api/judge';
 import { useEvaluationStore } from '../../store/evaluationStore';
@@ -29,6 +29,7 @@ export const JudgeEvaluation: React.FC = () => {
   const [present] = useIonToast();
   const { saveDraft, getDraft } = useEvaluationStore();
 
+  const contentRef = useRef<HTMLIonContentElement>(null);
   const [criteria1, setCriteria1] = useState<number>(3);
   const [criteria2, setCriteria2] = useState<number>(3);
   const [criteria3, setCriteria3] = useState<number>(3);
@@ -224,7 +225,7 @@ export const JudgeEvaluation: React.FC = () => {
             <IonTitle className="ion-text-wrap">{posterHeadline}</IonTitle>
           </IonToolbar>
         </IonHeader>
-        <IonContent className="ion-padding">
+        <IonContent ref={contentRef} className="ion-padding">
           <div className="space-y-6">
             <div className="ion-margin-bottom">
               {poster ? (
@@ -284,6 +285,8 @@ export const JudgeEvaluation: React.FC = () => {
                 value={criteria1}
                 onIonInput={(e) => { setCriteria1(e.detail.value as number); setIsDirty(true); }}
                 onIonChange={(e) => { setCriteria1(e.detail.value as number); setIsDirty(true); }}
+                onIonKnobMoveStart={() => contentRef.current?.getScrollElement().then(el => { el.style.overflow = 'hidden'; })}
+                onIonKnobMoveEnd={() => contentRef.current?.getScrollElement().then(el => { el.style.overflow = ''; })}
               />
             </div>
 
@@ -300,6 +303,8 @@ export const JudgeEvaluation: React.FC = () => {
                   value={criteria2}
                   onIonInput={(e) => { setCriteria2(e.detail.value as number); setIsDirty(true); }}
                   onIonChange={(e) => { setCriteria2(e.detail.value as number); setIsDirty(true); }}
+                  onIonKnobMoveStart={() => contentRef.current?.getScrollElement().then(el => { el.style.overflow = 'hidden'; })}
+                  onIonKnobMoveEnd={() => contentRef.current?.getScrollElement().then(el => { el.style.overflow = ''; })}
                 />
               </div>
             )}
@@ -318,6 +323,8 @@ export const JudgeEvaluation: React.FC = () => {
                 value={criteria3}
                 onIonInput={(e) => { setCriteria3(e.detail.value as number); setIsDirty(true); }}
                 onIonChange={(e) => { setCriteria3(e.detail.value as number); setIsDirty(true); }}
+                onIonKnobMoveStart={() => contentRef.current?.getScrollElement().then(el => { el.style.overflow = 'hidden'; })}
+                onIonKnobMoveEnd={() => contentRef.current?.getScrollElement().then(el => { el.style.overflow = ''; })}
               />
             </div>
 
