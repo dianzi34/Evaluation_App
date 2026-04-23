@@ -37,6 +37,7 @@ export const JudgeDashboard: React.FC = () => {
     queryKey: ['judge-posters'],
     queryFn: judgeApi.getAssignedPosters,
     refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
   });
 
   useEffect(() => {
@@ -98,6 +99,7 @@ export const JudgeDashboard: React.FC = () => {
     queryKey: ['judge-tasks-summary'],
     queryFn: judgeApi.getTasksSummary,
     refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
   });
 
   const checkedIn = me?.is_available_for_event ?? false;
