@@ -65,6 +65,7 @@ export const JudgeDashboard: React.FC = () => {
     queryKey: ['judge-messages-unread'],
     queryFn: judgeApi.getUnreadMessages,
     refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
   });
 
   useEffect(() => {
