@@ -273,6 +273,7 @@ export const JudgeEvaluation: React.FC = () => {
             </IonCard>
             {/* Do not put IonRange inside IonItem with IonLabel — on web the item
               layout often blocks pointer events to the range / hides the knob. */}
+            <div style={{ paddingLeft: 20, paddingRight: 20 }}>
             <div className="pb-2">
               <h2 className="ion-no-margin">Criteria 1 Significance &amp; Innovation</h2>
               <p className="ion-no-margin ion-margin-bottom">Score: {criteria1}/5</p>
@@ -326,6 +327,7 @@ export const JudgeEvaluation: React.FC = () => {
                 onIonKnobMoveStart={() => contentRef.current?.getScrollElement().then(el => { el.style.overflow = 'hidden'; })}
                 onIonKnobMoveEnd={() => contentRef.current?.getScrollElement().then(el => { el.style.overflow = ''; })}
               />
+            </div>
             </div>
 
             <div className="pb-2">

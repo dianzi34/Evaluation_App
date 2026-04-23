@@ -202,6 +202,7 @@ export const JudgeBpcEvaluation: React.FC = () => {
             </p>
           </div>
 
+          <div style={{ paddingLeft: 20, paddingRight: 20 }}>
           {BPC_CRITERIA.map((criterion, idx) => (
             <div key={criterion.key} className="pb-2">
               <h2 className="ion-no-margin">{criterion.label}</h2>
@@ -223,6 +224,7 @@ export const JudgeBpcEvaluation: React.FC = () => {
               />
             </div>
           ))}
+          </div>
 
           <IonButton
             expand="block"
