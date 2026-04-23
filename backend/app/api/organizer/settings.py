@@ -181,20 +181,24 @@ def trigger_phase2(
 
         now = datetime.now(timezone.utc)
         already = es.phase2_triggered_at is not None
-        gaps_inserted = 0
         reserved_n = 0
         if not already:
             es.phase2_triggered_at = now
-            db.query(GapPool).filter(GapPool.reason == "phase2_trigger").delete(
-                synchronize_session=False
-            )
-            gaps_inserted = prd_alloc.build_gap_pool_from_deficits(db)
+
+        # Always rebuild gap pool from current deficits (idempotent: existing gap
+        # rows are counted so no duplicates). Flush so the new rows are visible to
+        # apply_reserved_fraction and fill_free_gaps_loop within the same session.
+        gaps_inserted = prd_alloc.build_gap_pool_from_deficits(db)
+        db.flush()
+
+        if not already:
             reserved_n = prd_alloc.apply_reserved_fraction(db, es)
 
-        if already:
-            db.query(GapPool).filter(GapPool.status == "reserved").update(
-                {"status": "free"}, synchronize_session=False
-            )
+        # Release any reserved gaps left from a previous run
+        db.query(GapPool).filter(GapPool.status == "reserved").update(
+            {"status": "free"}, synchronize_session="evaluate"
+        )
+        db.flush()
         filled = prd_alloc.fill_free_gaps_loop(db, es)
         suggest = prd_alloc.suggest_degrade_external(es, total)
         db.commit()

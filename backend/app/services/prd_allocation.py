@@ -291,13 +291,23 @@ def fill_free_gaps_loop(db: Session, es: EventSetting, max_rounds: int = 5000) -
 
 
 def build_gap_pool_from_deficits(db: Session) -> int:
-    """Insert GapPool rows for poster slot deficits. Returns rows inserted."""
+    """Insert GapPool rows for poster slot deficits.
+
+    Idempotent: counts existing gap rows per poster/slot so repeated calls
+    never over-insert. Returns number of rows inserted this call.
+    """
     inserted = 0
     posters = db.query(Poster).order_by(Poster.id.asc()).all()
     for p in posters:
-        for slot_type, _cap in [("external", p.external_slots), ("student", p.student_slots)]:
+        for slot_type, cap in [("external", p.external_slots), ("student", p.student_slots)]:
             filled = count_assigned_for_slot(db, p.id, slot_type)
-            need = _cap - filled
+            in_pool = (
+                db.query(func.count(GapPool.id))
+                .filter(GapPool.poster_id == p.id, GapPool.slot_type == slot_type)
+                .scalar()
+                or 0
+            )
+            need = cap - filled - in_pool
             for _ in range(max(0, need)):
                 db.add(
                     GapPool(
