@@ -144,12 +144,13 @@ export const JudgeEvaluation: React.FC = () => {
           color: 'success',
         });
       }
-      present({
-        message: data.submission_version && data.submission_version > 1 ? 'Evaluation updated.' : 'Evaluation submitted successfully.',
-        duration: 1500,
-        color: 'success',
-      });
-      setShowBpcPrompt(true);
+      if (data.submission_version && data.submission_version > 1) {
+        present({ message: 'Evaluation updated.', duration: 1500, color: 'success' });
+        history.push('/judge/dashboard');
+      } else {
+        present({ message: 'Evaluation submitted successfully.', duration: 1500, color: 'success' });
+        setShowBpcPrompt(true);
+      }
     },
     onError: (err: any) => {
       const status = err.response?.status;
