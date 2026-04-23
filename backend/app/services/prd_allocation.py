@@ -61,7 +61,7 @@ def compute_max_load(
 
 def sync_computed_activity_fields(es: EventSetting, total_posters: int) -> None:
     """Fill initial_tasks_* and max_load_* from targets / confirmed / buffers."""
-    te = es.target_external_per_poster or 3
+    te = es.target_external_per_poster or 5
     ts = es.target_student_per_poster or 2
     ce = es.confirmed_external or 1
     cs = es.confirmed_student or 1
@@ -350,7 +350,7 @@ def apply_reserved_fraction(db: Session, es: EventSetting) -> int:
 def suggest_degrade_external(es: EventSetting, total_posters: int) -> bool:
     """True if even at max_load external cannot cover all external slot needs."""
     ce = es.confirmed_external or 0
-    te = es.target_external_per_poster or 3
+    te = es.target_external_per_poster or 5
     mx = es.max_load_external or 0
     if ce <= 0 or mx <= 0:
         return False
