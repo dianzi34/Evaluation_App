@@ -26,7 +26,7 @@ export const JudgeDashboard: React.FC = () => {
   const [checkingIn, setCheckingIn] = useState(false);
   const [checkinError, setCheckinError] = useState<string | null>(null);
   const [presentAlert] = useIonAlert();
-  const { setKnownPosterIds, resetKnownPosterIds } = useJudgeStore();
+  const { setKnownPosterIds } = useJudgeStore();
 
   const { data: me, isLoading: meLoading } = useQuery({
     queryKey: ['judge-me'],
@@ -41,16 +41,16 @@ export const JudgeDashboard: React.FC = () => {
   });
 
   useEffect(() => {
-    if (!posters) return;
+    if (!posters || !me) return;
     const currentIds = new Set(posters.map((p) => p.id));
-    // Read directly from store to avoid knownPosterIds in deps (would cause infinite loop)
-    const known = useJudgeStore.getState().knownPosterIds;
-    if (known === null) {
-      setKnownPosterIds(currentIds);
+    const { knownPosterIds: known, knownPosterUserId } = useJudgeStore.getState();
+    // First load or different user: initialize without alerting
+    if (known === null || knownPosterUserId !== me.id) {
+      setKnownPosterIds(currentIds, me.id);
       return;
     }
     const newPosters = posters.filter((p) => !known.has(p.id));
-    setKnownPosterIds(currentIds);
+    setKnownPosterIds(currentIds, me.id);
     if (newPosters.length > 0) {
       const names = newPosters.map((p) => p.title ?? `Poster #${p.id}`).join('\n');
       presentAlert({
@@ -59,7 +59,7 @@ export const JudgeDashboard: React.FC = () => {
         buttons: [{ text: 'Got it', role: 'confirm' }],
       });
     }
-  }, [posters, presentAlert, setKnownPosterIds]);
+  }, [posters, me, presentAlert, setKnownPosterIds]);
 
   const seenMessageIds = useRef<Set<number>>(new Set());
   const { data: unreadMessages } = useQuery({
@@ -122,7 +122,7 @@ export const JudgeDashboard: React.FC = () => {
       message: 'You will need to scan the QR code again to log back in.',
       buttons: [
         { text: 'Cancel', role: 'cancel', cssClass: 'alert-button-primary' },
-        { text: 'Sign out', role: 'destructive', cssClass: 'alert-button-secondary', handler: () => { resetKnownPosterIds(); logout(); history.push('/login?role=judge'); } },
+        { text: 'Sign out', role: 'destructive', cssClass: 'alert-button-secondary', handler: () => { logout(); history.push('/login?role=judge'); } },
       ],
     });
   };

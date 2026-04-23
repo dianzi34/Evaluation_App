@@ -3,7 +3,8 @@ import { persist } from 'zustand/middleware';
 
 interface JudgeState {
   knownPosterIds: Set<number> | null;
-  setKnownPosterIds: (ids: Set<number>) => void;
+  knownPosterUserId: number | null;
+  setKnownPosterIds: (ids: Set<number>, userId: number) => void;
   resetKnownPosterIds: () => void;
 }
 
@@ -11,8 +12,9 @@ export const useJudgeStore = create<JudgeState>()(
   persist(
     (set) => ({
       knownPosterIds: null,
-      setKnownPosterIds: (ids) => set({ knownPosterIds: ids }),
-      resetKnownPosterIds: () => set({ knownPosterIds: null }),
+      knownPosterUserId: null,
+      setKnownPosterIds: (ids, userId) => set({ knownPosterIds: ids, knownPosterUserId: userId }),
+      resetKnownPosterIds: () => set({ knownPosterIds: null, knownPosterUserId: null }),
     }),
     {
       name: 'eval-app-judge',
