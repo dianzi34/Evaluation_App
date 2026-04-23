@@ -96,6 +96,7 @@ export const JudgeDashboard: React.FC = () => {
   const { data: tasksSummary, isLoading: tasksLoading } = useQuery({
     queryKey: ['judge-tasks-summary'],
     queryFn: judgeApi.getTasksSummary,
+    refetchInterval: 30_000,
   });
 
   const checkedIn = me?.is_available_for_event ?? false;
