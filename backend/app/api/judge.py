@@ -222,7 +222,7 @@ def list_my_messages(
         .order_by(InAppMessage.id.desc())
     )
     if unread_only:
-        q = q.filter(MessageReceipt.is_read.is_(False))
+        q = q.filter(MessageReceipt.is_acknowledged.is_(False))
     rows = q.all()
     out: List[JudgeMessageItem] = []
     for rec, msg in rows:
