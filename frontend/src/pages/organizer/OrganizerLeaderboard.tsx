@@ -92,13 +92,6 @@ export const OrganizerLeaderboard: React.FC = () => {
       ? (activeErr.response?.data as { detail?: string } | undefined)?.detail
       : undefined;
 
-  const getRankIcon = (rank: number) => {
-    if (rank === 1) return '🥇';
-    if (rank === 2) return '🥈';
-    if (rank === 3) return '🥉';
-    return `#${rank}`;
-  };
-
   return (
     <IonPage>
       <IonHeader>
@@ -186,7 +179,7 @@ export const OrganizerLeaderboard: React.FC = () => {
                         className="shrink-0 text-5xl font-bold leading-none"
                         style={{ color: 'var(--hci-button-red)' }}
                       >
-                        {getRankIcon(entry.rank)}
+                        {`#${entry.rank}`}
                       </span>
                       <IonCardTitle className="hci-poster-title">{entry.title}</IonCardTitle>
                     </div>

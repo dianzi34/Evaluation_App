@@ -109,13 +109,9 @@ def build_bpc_leaderboard(db: Session, category: str | None = None) -> List[BpcL
             )
         )
 
-    items.sort(key=lambda x: -x.overall_score)
+    # Same score → lower poster_id wins (no ties).
+    items.sort(key=lambda x: (-x.overall_score, x.poster_id))
     for i, item in enumerate(items):
-        if i == 0:
-            item.rank = 1
-        elif item.overall_score == items[i - 1].overall_score:
-            item.rank = items[i - 1].rank
-        else:
-            item.rank = items[i - 1].rank + 1
+        item.rank = i + 1
 
     return items
