@@ -1,6 +1,6 @@
 # Students Research Showcase — Evaluation App
 
-Poster judging system for the Northeastern University Silicon Valley Campus research showcase event (CS5340 HCI). Judges evaluate posters on a 1–5 scale; organizers manage posters, judges, live assignments, and leaderboards.
+Poster judging system for the Campus research showcase event. Judges evaluate posters on a 1–5 scale; organizers manage posters, judges, live assignments, and leaderboards.
 
 ---
 
